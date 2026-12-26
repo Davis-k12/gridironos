@@ -1,0 +1,2464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GridironOS V6.1 — Production Shareable Edition</title>
+  <style>
+    /* =========================================================================
+       GRIDIRON OS V6.0 — EMBEDDED PRO SPORTS ANALYTICS THEME (ZERO DEPENDENCIES)
+       ========================================================================= */
+    :root {
+      --bg-main: #070b14;
+      --bg-card: #0f172a;
+      --bg-card-alt: #0b1120;
+      --bg-hover: #162036;
+      --border: #1e293b;
+      --border-light: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      min-height: 100vh;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+    .hidden { display: none !important; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-main); }
+    ::-webkit-scrollbar-thumb { background: var(--border-light); border-radius: 99px; }
+
+    /* Header */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(7, 11, 20, 0.96);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1640px;
+      margin: 0 auto;
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .brand-group { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #10b981, #06b6d4, #7c3aed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: #fff;
+      font-size: 18px;
+      box-shadow: 0 4px 14px rgba(6, 182, 212, 0.35);
+      flex-shrink: 0;
+    }
+    .brand-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .brand-title { font-size: 15px; font-weight: 900; letter-spacing: -0.02em; color: #fff; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* Pills & Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border-light);
+      background: #1e293b;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .badge-emerald { background: rgba(52, 211, 153, 0.14); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.4); }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.4); }
+    .badge-amber { background: rgba(245, 158, 11, 0.15); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+    .badge-rose { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    .badge-violet { background: rgba(167, 139, 250, 0.16); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+    .badge-slate { background: rgba(30, 41, 59, 0.8); color: #94a3b8; border-color: #334155; }
+
+    .pos-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 34px;
+      padding: 2px 0;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      border-radius: 5px;
+      border: 1px solid transparent;
+      flex-shrink: 0;
+    }
+    .pos-QB { background: rgba(244, 63, 94, 0.15); color: #fb7185; border-color: rgba(244, 63, 94, 0.4); }
+    .pos-RB { background: rgba(52, 211, 153, 0.15); color: #34d399; border-color: rgba(52, 211, 153, 0.4); }
+    .pos-WR { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.4); }
+    .pos-TE { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border-color: rgba(245, 158, 11, 0.4); }
+
+    /* Nav Tabs */
+    .nav-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 4px;
+      border-radius: 12px;
+      overflow-x: auto;
+      max-width: 100%;
+    }
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .nav-btn:hover { color: #fff; background: rgba(30, 41, 59, 0.6); }
+    .nav-btn.active {
+      background: #1e293b;
+      color: #fff;
+      border-color: rgba(56, 189, 248, 0.5);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Multi-League Switcher Bar */
+    .league-bar {
+      max-width: 1640px;
+      margin: 0 auto;
+      padding: 6px 16px 8px;
+      border-top: 1px solid rgba(30, 41, 59, 0.75);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .league-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .league-tab:hover { color: #fff; border-color: #475569; }
+    .league-tab.active {
+      background: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.5);
+    }
+    .league-tab-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .league-tab-close:hover { background: rgba(244, 63, 94, 0.25); color: #fda4af; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot-amber { background: var(--amber); }
+    .dot-cyan { background: var(--cyan); }
+    .dot-emerald { background: var(--emerald); }
+    .dot-violet { background: var(--violet); }
+    .dot-rose { background: var(--rose); }
+
+    /* Buttons */
+    .header-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      border: 1px solid var(--border-light);
+      background: var(--bg-card);
+      color: var(--text-main);
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #1e293b; border-color: #475569; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-sm { padding: 5px 9px; font-size: 11px; border-radius: 6px; }
+    .btn-xs { padding: 3px 7px; font-size: 10px; border-radius: 5px; }
+    .btn-cyan { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+    .btn-cyan:hover { background: rgba(56, 189, 248, 0.26); }
+    .btn-cyan-solid { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .btn-cyan-solid:hover { background: #0369a1; }
+    .btn-emerald { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
+    .btn-emerald:hover { background: rgba(52, 211, 153, 0.26); }
+    .btn-emerald-solid { background: #059669; color: #fff; border-color: #34d399; }
+    .btn-emerald-solid:hover { background: #047857; }
+    .btn-amber { background: rgba(245, 158, 11, 0.16); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+    .btn-amber:hover { background: rgba(245, 158, 11, 0.26); }
+    .btn-rose { background: rgba(244, 63, 94, 0.16); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    .btn-rose:hover { background: rgba(244, 63, 94, 0.28); }
+    .btn-violet { background: rgba(167, 139, 250, 0.16); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+    .btn-violet:hover { background: rgba(167, 139, 250, 0.28); }
+
+    /* Layout Containers */
+    .main-viewport {
+      max-width: 1640px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 16px;
+    }
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+    }
+    .card-pad { padding: 14px; }
+    .card-header {
+      padding: 12px 16px;
+      background: var(--bg-card-alt);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .stack { display: flex; flex-direction: column; gap: 14px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .row-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Grids */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .kpi-grid { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .main-viewport { padding: 10px; }
+    }
+
+    /* KPI Box */
+    .kpi-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 10px; font-family: var(--font-mono); text-transform: uppercase; color: var(--text-muted); letter-spacing: 0.04em; }
+    .kpi-val { font-size: 22px; font-weight: 900; font-family: var(--font-mono); margin-top: 3px; }
+    .kpi-sub { font-size: 11px; color: var(--text-dim); font-weight: 500; }
+
+    /* Tables */
+    .table-wrap { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      background: var(--bg-card-alt);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+      vertical-align: middle;
+    }
+    tbody tr { transition: background 0.12s ease; }
+    tbody tr.clickable:hover { background: var(--bg-hover); cursor: pointer; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+
+    /* Inputs */
+    .input, .select, .textarea {
+      width: 100%;
+      background: var(--bg-main);
+      border: 1px solid var(--border-light);
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .input:focus, .select:focus, .textarea:focus {
+      outline: none;
+      border-color: var(--cyan);
+    }
+    .input-sm { padding: 4px 7px; font-size: 12px; width: 72px; text-align: right; font-family: var(--font-mono); }
+    .label { display: block; font-size: 10px; font-family: var(--font-mono); text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px; }
+
+    /* Tooltips */
+    .tip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: help;
+      border-bottom: 1px dotted #475569;
+    }
+    .tip:hover::after {
+      content: attr(data-tip);
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      background: #020617;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      padding: 7px 10px;
+      border-radius: 8px;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      text-transform: none;
+      letter-spacing: 0;
+      width: 230px;
+      white-space: normal;
+      z-index: 99;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
+    /* Alert Banner */
+    .alert-box {
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid rgba(244, 63, 94, 0.5);
+      background: rgba(136, 19, 55, 0.25);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .alert-success {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(6, 78, 59, 0.25);
+    }
+
+    /* Pure CSS Histogram */
+    .hist-wrap {
+      display: flex;
+      align-items: flex-end;
+      gap: 5px;
+      height: 150px;
+      padding: 14px 8px 4px;
+      background: var(--bg-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+    }
+    .hist-col {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 4px;
+      position: relative;
+    }
+    .hist-bar {
+      width: 100%;
+      background: linear-gradient(180deg, #38bdf8, #0284c7);
+      border-radius: 4px 4px 0 0;
+      min-height: 3px;
+      transition: height 0.25s ease;
+    }
+    .hist-bar:hover { background: linear-gradient(180deg, #6ee7b7, #059669); }
+    .hist-count { font-size: 9px; font-family: var(--font-mono); color: var(--text-muted); }
+    .hist-lbl { font-size: 8px; font-family: var(--font-mono); color: var(--text-dim); white-space: nowrap; }
+
+    /* Drawers & Modals */
+    .backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(3px);
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 16px;
+      width: 100%;
+      max-width: 660px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+    }
+    .modal-body { padding: 16px; overflow-y: auto; flex: 1; }
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      z-index: 60;
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer-panel {
+      background: var(--bg-card);
+      border-left: 1px solid var(--border-light);
+      width: 100%;
+      max-width: 500px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: -16px 0 40px rgba(0, 0, 0, 0.75);
+    }
+
+    /* Tour Dots */
+    .tour-dots { display: flex; gap: 6px; align-items: center; }
+    .tour-dot { width: 8px; height: 8px; border-radius: 50%; background: #334155; }
+    .tour-dot.active { background: var(--cyan); width: 20px; border-radius: 99px; }
+
+    /* Toast */
+    .toast-wrap {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 100;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(15, 23, 42, 0.96);
+      color: #e0f2fe;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.6);
+    }
+    .toast-success { border-color: rgba(52, 211, 153, 0.55); background: rgba(6, 78, 59, 0.95); color: #d1fae5; }
+
+    /* Code Preview */
+    .code-pre {
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #6ee7b7;
+      overflow-x: auto;
+      max-height: 220px;
+      white-space: pre;
+    }
+
+    /* Chop Line */
+    .chop-divider {
+      background: rgba(136, 19, 55, 0.35);
+      border-top: 1px dashed var(--rose);
+      border-bottom: 1px dashed var(--rose);
+      color: #fda4af;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 800;
+      text-align: center;
+      padding: 5px;
+    }
+  </style>
+</head>
+<body>
+  <!-- Error Fallback Banner -->
+  <div id="runtime-error-banner" class="hidden" style="background:#7f1d1d;color:#fecaca;padding:12px 16px;font-family:monospace;font-size:12px;border-bottom:1px solid #f43f5e;"></div>
+
+  <!-- Top Sticky Navigation Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand-group">
+        <div class="brand-logo">⚡</div>
+        <div>
+          <div class="brand-title-row">
+            <span class="brand-title">GridironOS V6.1</span>
+            <span id="cloud-feed-badge" class="badge badge-slate">DEMO SNAPSHOT • WK 16</span>
+            <button type="button" class="badge badge-emerald" data-action="open-connect" data-tab="cloud" style="cursor:pointer;">🛡 Zero-PII • Player Stats Only</button>
+          </div>
+          <div id="header-league-sub" class="brand-sub">Guest Demo League • Breakout Radar V3.1, Lineup Optimizer, Draft &amp; CHOPBLOCK</div>
+        </div>
+      </div>
+
+      <nav class="nav-bar" aria-label="Primary Workspaces">
+        <button type="button" class="nav-btn active" data-action="switch-tab" data-tab="breakout"><span class="dot dot-amber"></span>Breakout Radar V3.1</button>
+        <button type="button" class="nav-btn" data-action="switch-tab" data-tab="roster"><span class="dot dot-cyan"></span>My Lineup</button>
+        <button type="button" class="nav-btn" data-action="switch-tab" data-tab="redraft"><span class="dot dot-emerald"></span>Redraft Draft</button>
+        <button type="button" class="nav-btn" data-action="switch-tab" data-tab="dynasty"><span class="dot dot-violet"></span>Dynasty Draft</button>
+        <button type="button" class="nav-btn" data-action="switch-tab" data-tab="chop"><span class="dot dot-rose"></span>Chop War Room</button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="btn btn-amber btn-sm" data-action="start-tour">? Quick Tour</button>
+        <button type="button" class="btn btn-cyan btn-sm" data-action="open-scoring">Scoring: <span id="header-scoring-label">Full PPR (4pt)</span></button>
+        <button type="button" class="btn btn-sm" data-action="open-connect" data-tab="sleeper">
+          <span id="conn-dot" class="dot dot-amber"></span>
+          <span id="conn-btn-label" class="truncate" style="max-width:130px;">Connect League</span>
+        </button>
+        <button type="button" class="btn btn-emerald btn-sm" data-action="share-app">Share App</button>
+      </div>
+    </div>
+    <div id="league-tabs-bar" class="league-bar hidden" aria-label="Synced Leagues"></div>
+  </header>
+
+  <!-- Main Workspace Viewport -->
+  <main id="app-viewport" class="main-viewport"></main>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-wrap"></div>
+
+  <!-- Dynamic Modal / Drawer Mounts -->
+  <div id="tour-mount"></div>
+  <div id="inspector-mount"></div>
+  <div id="scoring-mount"></div>
+  <div id="connect-mount"></div>
+  <div id="csv-mount"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* =======================================================================
+         1. CONSTANTS, STORAGE KEYS & SCORING PRESETS
+         ======================================================================= */
+      var SLEEPER_BASE = "https://api.sleeper.app/v1";
+      var KEY_TOUR = "gridiron_v6_tour_done";
+      var KEY_SCORING = "gridiron_v6_scoring";
+      var KEY_ACTUALS = "gridiron_v6_actuals";
+      var KEY_LOCS = "gridiron_v6_locs";
+      var KEY_TELEMETRY = "gridiron_v6_telemetry";
+      var KEY_LEAGUE = "gridiron_v6_league";
+      var KEY_LEAGUES = "gridiron_v6_leagues";
+      var KEY_ACTIVE_LEAGUE = "gridiron_v6_active_league";
+      var IDB_NAME = "gridiron_v6_sleeper_db";
+
+      var SCORING_PRESETS = {
+        full_ppr: {
+          id: "full_ppr", name: "Full PPR (4pt Pass TD)", shortName: "Full PPR (4pt)",
+          pass_yd: 0.04, pass_td: 4.0, pass_fd: 0, int: -2.0, pick6: 0,
+          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
+          rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
+          rec: 1.0, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0, rec_40: 0, rec_td_40: 0, rec_td_50: 0, rec_100: 0, rec_200: 0,
+          te_rec_bonus: 0, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
+        },
+        half_ppr: {
+          id: "half_ppr", name: "Half PPR (4pt Pass TD)", shortName: "Half PPR (4pt)",
+          pass_yd: 0.04, pass_td: 4.0, pass_fd: 0, int: -2.0, pick6: 0,
+          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
+          rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
+          rec: 0.5, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0, rec_40: 0, rec_td_40: 0, rec_td_50: 0, rec_100: 0, rec_200: 0,
+          te_rec_bonus: 0, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
+        },
+        super_tep: {
+          id: "super_tep", name: "Super TEP + Big Play (6pt Pass TD)", shortName: "Super TEP (6pt)",
+          pass_yd: 0.04, pass_td: 6.0, pass_fd: 0.25, int: -1.0, pick6: -1.0,
+          pass_40: 1.0, pass_td_40: 2.0, pass_td_50: 1.0, pass_300: 1.0, pass_400: 2.0, comp_25: 1.0,
+          rush_yd: 0.10, rush_td: 6.0, rush_fd: 0.25, rush_40: 1.0, rush_td_40: 4.0, rush_td_50: 1.0, rush_100: 2.0, rush_200: 1.0, car_20: 1.0,
+          rec: 1.0, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0.50, rec_40: 1.0, rec_td_40: 3.0, rec_td_50: 1.0, rec_100: 1.0, rec_200: 2.0,
+          te_rec_bonus: 0.50, te_fd_bonus: 0.50, comb_100: 1.0, comb_200: 1.0, fum: -1.0, fum_lost: -1.0
+        },
+        dynasty_sflex_tep: {
+          id: "dynasty_sflex_tep", name: "Dynasty SFLEX + 0.5 TEP (6pt)", shortName: "Dynasty SFLEX TEP",
+          pass_yd: 0.04, pass_td: 6.0, pass_fd: 0, int: -2.0, pick6: 0,
+          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
+          rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
+          rec: 1.0, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0, rec_40: 0, rec_td_40: 0, rec_td_50: 0, rec_100: 0, rec_200: 0,
+          te_rec_bonus: 0.50, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
+        }
+      };
+
+      var NFL_BYE_WEEKS = {
+        CAR: 5, KC: 5, CIN: 6, DET: 6, MIA: 6, MIN: 6, BUF: 7, JAX: 7, LAC: 7, WAS: 7,
+        HOU: 8, NO: 8, NYG: 8, SF: 8, PIT: 9, TEN: 9, CHI: 10, DEN: 10, PHI: 10, TB: 10,
+        ATL: 11, CLE: 11, GB: 11, LAR: 11, NE: 11, SEA: 11, BAL: 13, IND: 13, LV: 13, NYJ: 13, ARI: 14, DAL: 14
+      };
+
+      function mkRaw(o) {
+        return {
+          py: o.py || 0, ptd: o.ptd || 0, pc: o.pc || 0, pfd: o.pfd || Math.round((o.py || 0) / 21), pi: o.pi || 0, p40: o.p40 || 0,
+          ry: o.ry || 0, rtd: o.rtd || 0, ra: o.ra || 0, rfd: o.rfd || Math.round((o.ry || 0) / 17), r40: o.r40 || 0,
+          re: o.re || 0, rcy: o.rcy || 0, rct: o.rct || 0, rcfd: o.rcfd || Math.round((o.re || 0) * 0.56), c40: o.c40 || 0,
+          fm: o.fm || 0.08
+        };
+      }
+
+      /* =======================================================================
+         2. GROUNDED WEEK 16 DATASET (44 PLAYERS: 26 SAT-MON + 18 THU/FRI)
+         ======================================================================= */
+      var INITIAL_RADAR_PLAYERS = [
+        // --- SAT-MON TEST SLATE (26 PLAYERS) ---
+        { id: "restrepo", name: "Xavier Restrepo", pos: "WR", team: "TEN", opp: "@ LV", slate: "satmon", loc: "FA", wopr: 0.66, l2_wopr: 0.78, s_tp: 18, p3_tp: 24, w15_tp: 29, l2_tp: 28, tprr_s: 24.1, tprr_15: 29.2, s_ppg: 10.4, s_xfp: 14.3, w15_ppr: 11.2, w15_t: 9, vac: 10.5, cross_vac: 0, l3_car: 0, consec_rising: 2, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 74, w15_snap: 88, w15_c: 0, defRk: 4, implied: 23.5, align: 2.5, slot: true, baseV30: 67.9, mod: 9.0, raw: mkRaw({ re: 7.4, rcy: 86, rct: 0.55, c40: 0.28 }) },
+        { id: "pickens", name: "George Pickens", pos: "WR", team: "DAL", opp: "vs JAX", slate: "satmon", loc: "MINE", wopr: 0.74, l2_wopr: 0.81, s_tp: 26, p3_tp: 31, w15_tp: 44, l2_tp: 38, tprr_s: 25.4, tprr_15: 28.2, s_ppg: 14.8, s_xfp: 21.2, w15_ppr: 12.1, w15_t: 11, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 2, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 88, w15_snap: 92, w15_c: 0, defRk: 7, implied: 27.5, align: 2.0, slot: false, baseV30: 83.3, mod: 8.0, raw: mkRaw({ re: 6.8, rcy: 98, rct: 0.68, c40: 0.46 }) },
+        { id: "gibbs", name: "Jahmyr Gibbs", pos: "RB", team: "DET", opp: "vs NYG", slate: "satmon", loc: "MINE", wopr: 0.42, l2_wopr: 0.44, s_tp: 14, p3_tp: 15, w15_tp: 17, l2_tp: 16, tprr_s: 22.0, tprr_15: 23.4, s_ppg: 21.4, s_xfp: 22.6, w15_ppr: 30.2, w15_t: 6, vac: 3.0, cross_vac: 0, l3_car: 54, consec_rising: 1, r_ypg: 88, w15_ra: 20, w15_ry: 112, w15_pa: 0, p3_snap: 78, w15_snap: 86, w15_c: 20, defRk: 6, implied: 29.5, align: 2.0, slot: false, baseV30: 80.2, mod: 11.4, raw: mkRaw({ ra: 19.5, ry: 108, rtd: 1.05, re: 5.2, rcy: 46, rct: 0.32, r40: 0.48, c40: 0.22 }) },
+        { id: "laporta", name: "Sam LaPorta", pos: "TE", team: "DET", opp: "vs NYG", slate: "satmon", loc: "OTHER", wopr: 0.61, l2_wopr: 0.66, s_tp: 19, p3_tp: 23, w15_tp: 31, l2_tp: 27, tprr_s: 23.8, tprr_15: 26.8, s_ppg: 11.2, s_xfp: 18.1, w15_ppr: 9.8, w15_t: 9, vac: 10.5, cross_vac: 0, l3_car: 0, consec_rising: 2, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 84, w15_snap: 89, w15_c: 0, defRk: 11, implied: 29.5, align: 1.5, slot: true, baseV30: 72.6, mod: 4.8, raw: mkRaw({ re: 6.6, rcy: 74, rct: 0.62, c40: 0.24 }) },
+        { id: "juwan", name: "Juwan Johnson", pos: "TE", team: "NO", opp: "vs ARI", slate: "satmon", loc: "FA", wopr: 0.58, l2_wopr: 0.64, s_tp: 16, p3_tp: 20, w15_tp: 29, l2_tp: 26, tprr_s: 21.8, tprr_15: 26.2, s_ppg: 9.2, s_xfp: 14.2, w15_ppr: 8.6, w15_t: 8, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 2, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 79, w15_snap: 86, w15_c: 0, defRk: 2, implied: 24.5, align: 2.0, slot: true, baseV30: 70.7, mod: 12.4, raw: mkRaw({ re: 6.2, rcy: 68, rct: 0.55, c40: 0.22 }) },
+        { id: "hampton", name: "Omarion Hampton", pos: "RB", team: "LAC", opp: "@ MIA", slate: "satmon", loc: "OTHER", wopr: 0.35, l2_wopr: 0.38, s_tp: 11, p3_tp: 12, w15_tp: 14, l2_tp: 13, tprr_s: 18.0, tprr_15: 19.2, s_ppg: 11.4, s_xfp: 19.2, w15_ppr: 10.6, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 48, consec_rising: 1, r_ypg: 74, w15_ra: 18, w15_ry: 78, w15_pa: 0, p3_snap: 65, w15_snap: 80, w15_c: 18, defRk: 8, implied: 25.0, align: 1.0, slot: false, baseV30: 81.7, mod: 6.5, raw: mkRaw({ ra: 17.2, ry: 84, rtd: 0.72, re: 3.8, rcy: 30, rct: 0.18, r40: 0.25 }) },
+        { id: "jeanty", name: "Ashton Jeanty", pos: "RB", team: "LV", opp: "vs TEN", slate: "satmon", loc: "OTHER", wopr: 0.38, l2_wopr: 0.40, s_tp: 12, p3_tp: 13, w15_tp: 15, l2_tp: 14, tprr_s: 19.5, tprr_15: 20.4, s_ppg: 17.6, s_xfp: 20.0, w15_ppr: 19.8, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 58, consec_rising: 1, r_ypg: 91, w15_ra: 21, w15_ry: 98, w15_pa: 0, p3_snap: 81, w15_snap: 84, w15_c: 21, defRk: 9, implied: 24.0, align: 1.0, slot: false, baseV30: 79.0, mod: 7.9, raw: mkRaw({ ra: 19.0, ry: 96, rtd: 0.82, re: 3.6, rcy: 28, rct: 0.16, r40: 0.32 }) },
+        { id: "bowers", name: "Brock Bowers", pos: "TE", team: "LV", opp: "vs TEN", slate: "satmon", loc: "MINE", wopr: 0.76, l2_wopr: 0.80, s_tp: 28, p3_tp: 32, w15_tp: 46, l2_tp: 39, tprr_s: 28.4, tprr_15: 30.4, s_ppg: 18.6, s_xfp: 17.5, w15_ppr: 24.8, w15_t: 12, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 2, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 90, w15_snap: 93, w15_c: 0, defRk: 6, implied: 24.0, align: 2.0, slot: true, baseV30: 75.1, mod: 10.6, raw: mkRaw({ re: 8.2, rcy: 92, rct: 0.65, c40: 0.28 }) },
+        { id: "jamo", name: "Jameson Williams", pos: "WR", team: "DET", opp: "vs NYG", slate: "satmon", loc: "OTHER", wopr: 0.64, l2_wopr: 0.69, s_tp: 20, p3_tp: 22, w15_tp: 26, l2_tp: 24, tprr_s: 22.8, tprr_15: 26.1, s_ppg: 13.8, s_xfp: 15.6, w15_ppr: 16.4, w15_t: 7, vac: 9.5, cross_vac: 0, l3_car: 2, consec_rising: 1, r_ypg: 4, w15_ra: 1, w15_ry: 9, w15_pa: 0, p3_snap: 82, w15_snap: 87, w15_c: 1, defRk: 5, implied: 29.5, align: 2.5, slot: false, baseV30: 61.5, mod: 9.7, raw: mkRaw({ re: 5.4, rcy: 88, rct: 0.68, c40: 0.58 }) },
+        { id: "ajones", name: "Aaron Jones Sr.", pos: "RB", team: "MIN", opp: "vs WAS", slate: "satmon", loc: "OTHER", wopr: 0.36, l2_wopr: 0.39, s_tp: 14, p3_tp: 15, w15_tp: 16, l2_tp: 15, tprr_s: 21.0, tprr_15: 22.1, s_ppg: 14.8, s_xfp: 17.6, w15_ppr: 13.4, w15_t: 5, vac: 0, cross_vac: 0, l3_car: 45, consec_rising: 1, r_ypg: 70, w15_ra: 16, w15_ry: 72, w15_pa: 0, p3_snap: 66, w15_snap: 71, w15_c: 16, defRk: 5, implied: 26.0, align: 1.5, slot: false, baseV30: 75.0, mod: 8.7, raw: mkRaw({ ra: 15.6, ry: 76, rtd: 0.64, re: 4.4, rcy: 36, rct: 0.22, r40: 0.24 }) },
+        { id: "stucker", name: "Sean Tucker", pos: "RB", team: "TB", opp: "@ ATL", slate: "satmon", loc: "FA", wopr: 0.28, l2_wopr: 0.34, s_tp: 7, p3_tp: 9, w15_tp: 11, l2_tp: 10, tprr_s: 15.2, tprr_15: 16.4, s_ppg: 10.1, s_xfp: 8.3, w15_ppr: 17.4, w15_t: 3, vac: 13.5, cross_vac: 0, l3_car: 34, consec_rising: 2, r_ypg: 46, w15_ra: 17, w15_ry: 84, w15_pa: 0, p3_snap: 26, w15_snap: 78, w15_c: 17, defRk: 10, implied: 24.5, align: 1.0, slot: false, baseV30: 57.6, mod: 8.2, raw: mkRaw({ ra: 16.8, ry: 81, rtd: 0.65, re: 2.6, rcy: 21, rct: 0.12, r40: 0.26 }) },
+        { id: "jwarren", name: "Jaylen Warren", pos: "RB", team: "PIT", opp: "vs CAR", slate: "satmon", loc: "FA", wopr: 0.34, l2_wopr: 0.37, s_tp: 13, p3_tp: 14, w15_tp: 16, l2_tp: 15, tprr_s: 20.5, tprr_15: 21.5, s_ppg: 12.2, s_xfp: 15.6, w15_ppr: 13.8, w15_t: 5, vac: 0, cross_vac: 0, l3_car: 40, consec_rising: 1, r_ypg: 64, w15_ra: 15, w15_ry: 74, w15_pa: 0, p3_snap: 62, w15_snap: 68, w15_c: 15, defRk: 3, implied: 24.5, align: 1.5, slot: false, baseV30: 75.0, mod: 8.7, raw: mkRaw({ ra: 14.2, ry: 72, rtd: 0.58, re: 4.6, rcy: 38, rct: 0.18, r40: 0.24 }) },
+        { id: "cbrown", name: "Chase Brown", pos: "RB", team: "CIN", opp: "@ IND", slate: "satmon", loc: "OTHER", wopr: 0.36, l2_wopr: 0.38, s_tp: 13, p3_tp: 14, w15_tp: 15, l2_tp: 14, tprr_s: 18.8, tprr_15: 19.6, s_ppg: 15.8, s_xfp: 17.9, w15_ppr: 17.1, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 49, consec_rising: 1, r_ypg: 71, w15_ra: 17, w15_ry: 79, w15_pa: 0, p3_snap: 74, w15_snap: 79, w15_c: 17, defRk: 7, implied: 27.0, align: 1.0, slot: false, baseV30: 72.2, mod: 9.7, raw: mkRaw({ ra: 16.4, ry: 78, rtd: 0.70, re: 4.2, rcy: 32, rct: 0.20, r40: 0.26 }) },
+        { id: "arich", name: "Anthony Richardson Sr.", pos: "QB", team: "IND", opp: "vs CIN", slate: "satmon", loc: "FA", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 18.4, s_xfp: 21.5, w15_ppr: 19.6, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 29, consec_rising: 1, r_ypg: 58, w15_ra: 11, w15_ry: 68, w15_pa: 31, p3_snap: 100, w15_snap: 100, w15_c: 11, defRk: 8, implied: 26.0, align: 1.5, slot: false, baseV30: 74.4, mod: 6.1, raw: mkRaw({ py: 218, ptd: 1.65, pc: 17.5, pi: 0.85, p40: 0.55, ra: 9.8, ry: 58, rtd: 0.62, r40: 0.22 }) },
+        { id: "mcmillan", name: "Jalen McMillan", pos: "WR", team: "TB", opp: "@ ATL", slate: "satmon", loc: "FA", wopr: 0.56, l2_wopr: 0.63, s_tp: 18, p3_tp: 22, w15_tp: 25, l2_tp: 24, tprr_s: 22.0, tprr_15: 26.5, s_ppg: 10.6, s_xfp: 13.4, w15_ppr: 14.2, w15_t: 7, vac: 4.0, cross_vac: 0, l3_car: 0, consec_rising: 2, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 78, w15_snap: 85, w15_c: 0, defRk: 10, implied: 24.5, align: 1.5, slot: true, baseV30: 68.0, mod: 4.4, raw: mkRaw({ re: 5.6, rcy: 74, rct: 0.56, c40: 0.28 }) },
+        { id: "tuten", name: "Bhayshul Tuten", pos: "RB", team: "JAX", opp: "@ DAL", slate: "satmon", loc: "FA", wopr: 0.26, l2_wopr: 0.30, s_tp: 9, p3_tp: 11, w15_tp: 12, l2_tp: 11, tprr_s: 16.4, tprr_15: 17.2, s_ppg: 9.4, s_xfp: 11.8, w15_ppr: 11.5, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 36, consec_rising: 1, r_ypg: 54, w15_ra: 14, w15_ry: 64, w15_pa: 0, p3_snap: 50, w15_snap: 59, w15_c: 14, defRk: 1, implied: 24.0, align: 1.5, slot: false, baseV30: 61.5, mod: 14.9, raw: mkRaw({ ra: 14.5, ry: 74, rtd: 0.58, re: 3.1, rcy: 26, rct: 0.14, r40: 0.26 }) },
+        { id: "likely", name: "Isaiah Likely", pos: "TE", team: "NYG", opp: "@ DET", slate: "satmon", loc: "MINE", wopr: 0.57, l2_wopr: 0.61, s_tp: 18, p3_tp: 20, w15_tp: 15, l2_tp: 19, tprr_s: 25.4, tprr_15: 26.1, s_ppg: 11.4, s_xfp: 13.6, w15_ppr: 5.2, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 0, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 78, w15_snap: 81, w15_c: 0, defRk: 1, implied: 22.5, align: 2.5, slot: true, baseV30: 56.8, mod: 12.0, raw: mkRaw({ re: 6.4, rcy: 72, rct: 0.58, c40: 0.24 }) },
+        { id: "burrow", name: "Joe Burrow", pos: "QB", team: "CIN", opp: "@ IND", slate: "satmon", loc: "MINE", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 22.8, s_xfp: 24.2, w15_ppr: 24.4, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 10, consec_rising: 1, r_ypg: 16, w15_ra: 4, w15_ry: 18, w15_pa: 41, p3_snap: 100, w15_snap: 100, w15_c: 4, defRk: 7, implied: 27.0, align: 1.5, slot: false, baseV30: 66.2, mod: 8.4, raw: mkRaw({ py: 296, ptd: 2.45, pc: 26.2, pi: 0.65, p40: 0.68, ra: 3.4, ry: 16, rtd: 0.12 }) },
+        { id: "higgins", name: "Tee Higgins", pos: "WR", team: "CIN", opp: "@ IND", slate: "satmon", loc: "MINE", wopr: 0.69, l2_wopr: 0.72, s_tp: 24, p3_tp: 25, w15_tp: 27, l2_tp: 26, tprr_s: 25.1, tprr_15: 26.4, s_ppg: 15.2, s_xfp: 17.8, w15_ppr: 16.5, w15_t: 8, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 1, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 88, w15_snap: 90, w15_c: 0, defRk: 8, implied: 27.0, align: 1.5, slot: false, baseV30: 64.0, mod: 8.2, raw: mkRaw({ re: 6.2, rcy: 86, rct: 0.68, c40: 0.34 }) },
+        { id: "mcbride", name: "Trey McBride", pos: "TE", team: "ARI", opp: "@ NO", slate: "satmon", loc: "MINE", wopr: 0.68, l2_wopr: 0.70, s_tp: 26, p3_tp: 27, w15_tp: 28, l2_tp: 27, tprr_s: 26.8, tprr_15: 27.4, s_ppg: 16.4, s_xfp: 17.6, w15_ppr: 17.2, w15_t: 9, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 1, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 92, w15_snap: 94, w15_c: 0, defRk: 16, implied: 22.0, align: 1.0, slot: true, baseV30: 56.7, mod: 2.4, raw: mkRaw({ re: 7.2, rcy: 76, rct: 0.46, c40: 0.18 }) },
+        { id: "metcalf", name: "DK Metcalf", pos: "WR", team: "PIT", opp: "vs CAR", slate: "satmon", loc: "OTHER", wopr: 0.60, l2_wopr: 0.62, s_tp: 22, p3_tp: 23, w15_tp: 24, l2_tp: 23, tprr_s: 22.9, tprr_15: 23.9, s_ppg: 12.1, s_xfp: 16.1, w15_ppr: 11.4, w15_t: 7, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 0, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 85, w15_snap: 87, w15_c: 0, defRk: 9, implied: 24.5, align: 1.5, slot: false, baseV30: 66.3, mod: 7.6, raw: mkRaw({ re: 5.4, rcy: 84, rct: 0.62, c40: 0.46 }) },
+        { id: "herbert", name: "Justin Herbert", pos: "QB", team: "LAC", opp: "@ MIA", slate: "satmon", loc: "OTHER", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 19.2, s_xfp: 20.8, w15_ppr: 21.0, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 12, consec_rising: 1, r_ypg: 22, w15_ra: 5, w15_ry: 24, w15_pa: 36, p3_snap: 100, w15_snap: 100, w15_c: 5, defRk: 11, implied: 25.0, align: 1.0, slot: false, baseV30: 67.1, mod: 4.8, raw: mkRaw({ py: 274, ptd: 2.1, pc: 24.0, pi: 0.55, p40: 0.48, ra: 4.2, ry: 22, rtd: 0.14 }) },
+        { id: "mendoza", name: "Fernando Mendoza", pos: "QB", team: "LV", opp: "vs TEN", slate: "satmon", loc: "FA", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 15.8, s_xfp: 17.4, w15_ppr: 16.9, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 9, consec_rising: 1, r_ypg: 18, w15_ra: 3, w15_ry: 15, w15_pa: 34, p3_snap: 100, w15_snap: 100, w15_c: 3, defRk: 1, implied: 24.0, align: 1.5, slot: false, baseV30: 56.9, mod: 13.9, raw: mkRaw({ py: 262, ptd: 2.0, pc: 22.8, pi: 0.70, p40: 0.42, ra: 3.6, ry: 18, rtd: 0.14 }) },
+        { id: "meyers", name: "Jakobi Meyers", pos: "WR", team: "JAX", opp: "@ DAL", slate: "satmon", loc: "FA", wopr: 0.54, l2_wopr: 0.57, s_tp: 20, p3_tp: 21, w15_tp: 22, l2_tp: 21, tprr_s: 21.8, tprr_15: 23.0, s_ppg: 11.4, s_xfp: 13.2, w15_ppr: 12.1, w15_t: 7, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 1, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 84, w15_snap: 86, w15_c: 0, defRk: 2, implied: 24.0, align: 2.0, slot: true, baseV30: 56.5, mod: 13.8, raw: mkRaw({ re: 6.1, rcy: 74, rct: 0.48, c40: 0.20 }) },
+        { id: "flowers", name: "Zay Flowers", pos: "WR", team: "BAL", opp: "vs CLE", slate: "satmon", loc: "MINE", wopr: 0.62, l2_wopr: 0.61, s_tp: 24, p3_tp: 23, w15_tp: 22, l2_tp: 22, tprr_s: 24.5, tprr_15: 24.8, s_ppg: 14.6, s_xfp: 14.3, w15_ppr: 13.9, w15_t: 6, vac: 0, cross_vac: 0, l3_car: 1, consec_rising: 0, r_ypg: 3, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 84, w15_snap: 85, w15_c: 0, defRk: 18, implied: 23.0, align: 0.5, slot: true, baseV30: 61.1, mod: 3.0, raw: mkRaw({ re: 5.8, rcy: 72, rct: 0.42, c40: 0.26 }) },
+        { id: "hwallace", name: "Harrison Wallace III", pos: "WR", team: "ARI", opp: "@ NO", slate: "satmon", loc: "MINE", wopr: 0.44, l2_wopr: 0.46, s_tp: 15, p3_tp: 16, w15_tp: 17, l2_tp: 16, tprr_s: 19.4, tprr_15: 20.6, s_ppg: 8.6, s_xfp: 9.8, w15_ppr: 9.2, w15_t: 5, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 1, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 72, w15_snap: 76, w15_c: 0, defRk: 19, implied: 22.0, align: 0.5, slot: false, baseV30: 54.2, mod: 1.5, raw: mkRaw({ re: 4.3, rcy: 56, rct: 0.34, c40: 0.22 }) },
+
+        // --- THU/FRI 4-GAME AUDIT SLATE (18 PLAYERS) ---
+        { id: "pbryant", name: "Pat Bryant", pos: "WR", team: "DEN", opp: "vs BUF", slate: "thufri", loc: "FA", wopr: 0.42, l2_wopr: 0.68, s_tp: 13, p3_tp: 22, w15_tp: 27, l2_tp: 25, tprr_s: 23.5, tprr_15: 32.1, s_ppg: 11.2, s_xfp: 13.0, w15_ppr: 14.4, w15_t: 9, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 3, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 72, w15_snap: 84, w15_c: 0, defRk: 14, implied: 24.5, align: 1.0, slot: false, baseV30: 57.8, mod: 0.0, raw: mkRaw({ re: 6.8, rcy: 88, rct: 0.58, c40: 0.36 }), actualThuFri: 27.0 },
+        { id: "swilliams", name: "Savion Williams", pos: "WR", team: "GB", opp: "@ CHI", slate: "thufri", loc: "FA", wopr: 0.24, l2_wopr: 0.56, s_tp: 6, p3_tp: 14, w15_tp: 19, l2_tp: 18, tprr_s: 20.1, tprr_15: 26.4, s_ppg: 6.2, s_xfp: 7.6, w15_ppr: 11.2, w15_t: 6, vac: 0, cross_vac: 7.5, l3_car: 6, consec_rising: 2, r_ypg: 16, w15_ra: 2, w15_ry: 14, w15_pa: 0, p3_snap: 52, w15_snap: 74, w15_c: 2, defRk: 15, implied: 22.0, align: 1.5, slot: true, baseV30: 50.5, mod: 0.0, raw: mkRaw({ re: 5.4, rcy: 72, rct: 0.52, ra: 2.2, ry: 16, c40: 0.30 }), actualThuFri: 22.5 },
+        { id: "jsn", name: "Jaxon Smith-Njigba", pos: "WR", team: "SEA", opp: "vs LAR", slate: "thufri", loc: "OTHER", wopr: 0.94, l2_wopr: 0.92, s_tp: 33, p3_tp: 34, w15_tp: 35, l2_tp: 34, tprr_s: 30.8, tprr_15: 31.2, s_ppg: 21.8, s_xfp: 21.4, w15_ppr: 22.6, w15_t: 11, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 1, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 92, w15_snap: 94, w15_c: 0, defRk: 12, implied: 23.0, align: 1.5, slot: true, baseV30: 72.6, mod: 5.0, raw: mkRaw({ re: 7.4, rcy: 92, rct: 0.65, c40: 0.34 }), actualThuFri: 22.4 },
+        { id: "swift", name: "D'Andre Swift", pos: "RB", team: "CHI", opp: "vs GB", slate: "thufri", loc: "MINE", wopr: 0.30, l2_wopr: 0.32, s_tp: 11, p3_tp: 12, w15_tp: 13, l2_tp: 12, tprr_s: 17.0, tprr_15: 17.8, s_ppg: 14.2, s_xfp: 15.4, w15_ppr: 15.6, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 46, consec_rising: 1, r_ypg: 68, w15_ra: 16, w15_ry: 74, w15_pa: 0, p3_snap: 68, w15_snap: 73, w15_c: 16, defRk: 10, implied: 25.5, align: 1.0, slot: false, baseV30: 67.1, mod: 7.2, raw: mkRaw({ ra: 16.2, ry: 76, rtd: 0.78, re: 3.1, rcy: 24, rct: 0.14 }), actualThuFri: 21.0 },
+        { id: "jallen", name: "Josh Allen", pos: "QB", team: "BUF", opp: "@ DEN", slate: "thufri", loc: "OTHER", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 24.4, s_xfp: 23.0, w15_ppr: 25.1, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 24, consec_rising: 0, r_ypg: 44, w15_ra: 8, w15_ry: 46, w15_pa: 36, p3_snap: 100, w15_snap: 100, w15_c: 8, defRk: 16, implied: 27.5, align: 1.0, slot: false, baseV30: 64.9, mod: 0.0, raw: mkRaw({ py: 268, ptd: 2.2, pc: 23.4, pi: 0.65, p40: 0.52, ra: 7.4, ry: 42, rtd: 0.52 }), actualThuFri: 26.1 },
+        { id: "kincaid", name: "Dalton Kincaid", pos: "TE", team: "BUF", opp: "@ DEN", slate: "thufri", loc: "OTHER", wopr: 0.51, l2_wopr: 0.44, s_tp: 20, p3_tp: 18, w15_tp: 9, l2_tp: 14, tprr_s: 25.9, tprr_15: 22.0, s_ppg: 10.8, s_xfp: 12.3, w15_ppr: 3.1, w15_t: 3, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 0, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 68, w15_snap: 64, w15_c: 0, defRk: 5, implied: 27.5, align: 1.5, slot: true, baseV30: 54.8, mod: 6.5, raw: mkRaw({ re: 5.8, rcy: 62, rct: 0.54, c40: 0.18 }), actualThuFri: 18.1 },
+        { id: "shakir", name: "Khalil Shakir", pos: "WR", team: "BUF", opp: "@ DEN", slate: "thufri", loc: "FA", wopr: 0.50, l2_wopr: 0.54, s_tp: 20, p3_tp: 21, w15_tp: 23, l2_tp: 22, tprr_s: 24.4, tprr_15: 26.2, s_ppg: 12.6, s_xfp: 13.4, w15_ppr: 13.8, w15_t: 8, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 2, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 78, w15_snap: 82, w15_c: 0, defRk: 24, implied: 27.5, align: 1.5, slot: true, baseV30: 63.2, mod: -4.4, raw: mkRaw({ re: 6.4, rcy: 76, rct: 0.48, c40: 0.22 }), actualThuFri: 23.3 },
+        { id: "ewilson", name: "Emanuel Wilson", pos: "RB", team: "SEA", opp: "vs LAR", slate: "thufri", loc: "FA", wopr: 0.22, l2_wopr: 0.25, s_tp: 6, p3_tp: 7, w15_tp: 8, l2_tp: 7, tprr_s: 13.5, tprr_15: 14.0, s_ppg: 7.4, s_xfp: 8.0, w15_ppr: 9.2, w15_t: 2, vac: 14.0, cross_vac: 0, l3_car: 28, consec_rising: 1, r_ypg: 42, w15_ra: 12, w15_ry: 58, w15_pa: 0, p3_snap: 38, w15_snap: 62, w15_c: 12, defRk: 20, implied: 23.0, align: 0.5, slot: false, baseV30: 57.0, mod: -1.4, raw: mkRaw({ ra: 18.5, ry: 86, rtd: 0.60, re: 2.0, rcy: 14, rct: 0.08 }), actualThuFri: 11.4 },
+        { id: "rjharvey", name: "RJ Harvey", pos: "RB", team: "DEN", opp: "vs BUF", slate: "thufri", loc: "FA", wopr: 0.28, l2_wopr: 0.31, s_tp: 10, p3_tp: 12, w15_tp: 14, l2_tp: 13, tprr_s: 17.5, tprr_15: 18.5, s_ppg: 9.8, s_xfp: 11.7, w15_ppr: 11.1, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 29, consec_rising: 1, r_ypg: 41, w15_ra: 11, w15_ry: 49, w15_pa: 0, p3_snap: 42, w15_snap: 61, w15_c: 11, defRk: 11, implied: 24.5, align: 1.0, slot: false, baseV30: 62.5, mod: 5.5, raw: mkRaw({ ra: 10.5, ry: 48, rtd: 0.38, re: 4.2, rcy: 34, rct: 0.16 }), actualThuFri: 12.2 },
+        { id: "mgolden", name: "Matthew Golden", pos: "WR", team: "GB", opp: "@ CHI", slate: "thufri", loc: "MINE", wopr: 0.58, l2_wopr: 0.56, s_tp: 21, p3_tp: 20, w15_tp: 19, l2_tp: 19, tprr_s: 22.4, tprr_15: 22.0, s_ppg: 17.2, s_xfp: 16.4, w15_ppr: 16.8, w15_t: 6, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 0, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 85, w15_snap: 84, w15_c: 0, defRk: 15, implied: 22.0, align: 0.5, slot: false, baseV30: 62.6, mod: 0.0, raw: mkRaw({ re: 5.1, rcy: 72, rct: 0.54, c40: 0.30 }), actualThuFri: 16.5 },
+        { id: "parkinson", name: "Colby Parkinson", pos: "TE", team: "LAR", opp: "@ SEA", slate: "thufri", loc: "FA", wopr: 0.48, l2_wopr: 0.50, s_tp: 15, p3_tp: 16, w15_tp: 18, l2_tp: 17, tprr_s: 20.4, tprr_15: 21.2, s_ppg: 8.2, s_xfp: 9.6, w15_ppr: 10.1, w15_t: 6, vac: 6.5, cross_vac: 0, l3_car: 0, consec_rising: 1, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 74, w15_snap: 82, w15_c: 0, defRk: 27, implied: 20.5, align: 0, slot: false, baseV30: 66.6, mod: -8.3, raw: mkRaw({ re: 4.2, rcy: 42, rct: 0.32 }), actualThuFri: 7.0 },
+        { id: "waddle", name: "Jaylen Waddle", pos: "WR", team: "DEN", opp: "vs BUF", slate: "thufri", loc: "OTHER", wopr: 0.52, l2_wopr: 0.50, s_tp: 20, p3_tp: 19, w15_tp: 18, l2_tp: 18, tprr_s: 21.8, tprr_15: 22.0, s_ppg: 11.4, s_xfp: 13.9, w15_ppr: 9.8, w15_t: 6, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 0, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 81, w15_snap: 79, w15_c: 0, defRk: 16, implied: 24.5, align: 0, slot: false, baseV30: 61.5, mod: 0.0, raw: mkRaw({ re: 4.9, rcy: 61, rct: 0.36, c40: 0.28 }), actualThuFri: 9.9 },
+        { id: "jlove", name: "Jordan Love", pos: "QB", team: "GB", opp: "@ CHI", slate: "thufri", loc: "OTHER", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 18.2, s_xfp: 18.7, w15_ppr: 17.4, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 9, consec_rising: 0, r_ypg: 14, w15_ra: 3, w15_ry: 12, w15_pa: 34, p3_snap: 100, w15_snap: 100, w15_c: 3, defRk: 17, implied: 22.0, align: 0, slot: false, baseV30: 60.8, mod: 0.0, raw: mkRaw({ py: 242, ptd: 1.75, pc: 21.0, pi: 0.95, ra: 3.2, ry: 14, rtd: 0.08 }), actualThuFri: 15.2 },
+        { id: "cwilliams", name: "Caleb Williams", pos: "QB", team: "CHI", opp: "vs GB", slate: "thufri", loc: "OTHER", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 16.5, s_xfp: 17.6, w15_ppr: 15.2, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 14, consec_rising: 0, r_ypg: 24, w15_ra: 5, w15_ry: 22, w15_pa: 31, p3_snap: 100, w15_snap: 100, w15_c: 5, defRk: 19, implied: 23.0, align: 0, slot: false, baseV30: 59.1, mod: 0.0, raw: mkRaw({ py: 212, ptd: 1.4, pc: 19.5, pi: 0.85, ra: 4.8, ry: 24, rtd: 0.16 }), actualThuFri: 10.2 },
+        { id: "bnix", name: "Bo Nix", pos: "QB", team: "DEN", opp: "vs BUF", slate: "thufri", loc: "FA", wopr: 0, l2_wopr: 0, s_tp: 0, p3_tp: 0, w15_tp: 0, l2_tp: 0, tprr_s: 0, tprr_15: 0, s_ppg: 17.4, s_xfp: 17.8, w15_ppr: 17.0, w15_t: 0, vac: 0, cross_vac: 0, l3_car: 12, consec_rising: 0, r_ypg: 22, w15_ra: 4, w15_ry: 20, w15_pa: 35, p3_snap: 100, w15_snap: 100, w15_c: 4, defRk: 20, implied: 24.5, align: 0, slot: false, baseV30: 53.6, mod: 0.0, raw: mkRaw({ py: 246, ptd: 1.6, pc: 22.0, pi: 0.70, ra: 4.4, ry: 22, rtd: 0.18 }), actualThuFri: 18.4 },
+        { id: "corum", name: "Blake Corum", pos: "RB", team: "LAR", opp: "@ SEA", slate: "thufri", loc: "OTHER", wopr: 0.20, l2_wopr: 0.22, s_tp: 5, p3_tp: 6, w15_tp: 5, l2_tp: 5, tprr_s: 11.0, tprr_15: 11.0, s_ppg: 12.6, s_xfp: 11.7, w15_ppr: 23.4, w15_t: 2, vac: 0, cross_vac: 0, l3_car: 49, consec_rising: 1, r_ypg: 62, w15_ra: 27, w15_ry: 104, w15_pa: 0, p3_snap: 58, w15_snap: 74, w15_c: 27, defRk: 30, implied: 20.5, align: 0, slot: false, baseV30: 65.7, mod: -9.9, raw: mkRaw({ ra: 14.2, ry: 58, rtd: 0.46, re: 1.4, rcy: 10 }), actualThuFri: 11.6 },
+        { id: "schultz", name: "Dalton Schultz", pos: "TE", team: "HOU", opp: "@ PHI", slate: "thufri", loc: "FA", wopr: 0.41, l2_wopr: 0.39, s_tp: 14, p3_tp: 13, w15_tp: 12, l2_tp: 12, tprr_s: 17.8, tprr_15: 17.2, s_ppg: 7.4, s_xfp: 7.7, w15_ppr: 6.8, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 0, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 72, w15_snap: 70, w15_c: 0, defRk: 31, implied: 19.5, align: 0, slot: false, baseV30: 55.8, mod: -4.7, raw: mkRaw({ re: 3.4, rcy: 34, rct: 0.22 }), actualThuFri: 0.0 },
+        { id: "burden", name: "Luther Burden III", pos: "WR", team: "CHI", opp: "vs GB", slate: "thufri", loc: "FA", wopr: 0.32, l2_wopr: 0.30, s_tp: 12, p3_tp: 11, w15_tp: 10, l2_tp: 10, tprr_s: 18.2, tprr_15: 17.4, s_ppg: 6.4, s_xfp: 7.0, w15_ppr: 5.6, w15_t: 4, vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 0, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 54, w15_snap: 51, w15_c: 0, defRk: 20, implied: 23.0, align: 0, slot: true, baseV30: 47.1, mod: 0.0, raw: mkRaw({ re: 3.2, rcy: 36, rct: 0.20 }), actualThuFri: 5.2 }
+      ];
+
+      /* =======================================================================
+         3. DRAFT ROOM POOL (20 CORE PLAYERS — REDRAFT & DYNASTY)
+         ======================================================================= */
+      var DRAFT_POOL = [
+        { id: "chase", name: "Ja'Marr Chase", pos: "WR", team: "CIN", age: 26, adpR: 1.4, adpD: 2.8, dynVal: 9820, fpoe: 1.2, risk: "INSULATED", rawS: { re: 112, rcy: 1520, rct: 12.5 } },
+        { id: "bijan", name: "Bijan Robinson", pos: "RB", team: "ATL", age: 24, adpR: 1.8, adpD: 3.4, dynVal: 9680, fpoe: 0.8, risk: "INSULATED", rawS: { ra: 290, ry: 1420, rtd: 11, re: 62, rcy: 490, rct: 3 } },
+        { id: "gibbs", name: "Jahmyr Gibbs", pos: "RB", team: "DET", age: 24, adpR: 2.3, adpD: 3.9, dynVal: 9590, fpoe: 2.1, risk: "INSULATED", rawS: { ra: 255, ry: 1340, rtd: 12, re: 64, rcy: 510, rct: 3.5 } },
+        { id: "jsn", name: "Jaxon Smith-Njigba", pos: "WR", team: "SEA", age: 24, adpR: 3.2, adpD: 4.1, dynVal: 9650, fpoe: 0.4, risk: "INSULATED", rawS: { re: 108, rcy: 1390, rct: 10 } },
+        { id: "puka", name: "Puka Nacua", pos: "WR", team: "LAR", age: 25, adpR: 4.1, adpD: 5.2, dynVal: 9420, fpoe: -0.6, risk: "INSULATED", rawS: { re: 114, rcy: 1440, rct: 9.5 } },
+        { id: "jj", name: "Justin Jefferson", pos: "WR", team: "MIN", age: 27, adpR: 4.9, adpD: 7.4, dynVal: 8920, fpoe: -2.1, risk: "INSULATED", rawS: { re: 104, rcy: 1480, rct: 10 } },
+        { id: "cmc", name: "Christian McCaffrey", pos: "RB", team: "SF", age: 30, adpR: 5.1, adpD: 35.8, dynVal: 5420, fpoe: -0.4, risk: "CUT_RISK", rawS: { ra: 260, ry: 1180, rtd: 10, re: 68, rcy: 540, rct: 3.5 } },
+        { id: "lamb", name: "CeeDee Lamb", pos: "WR", team: "DAL", age: 27, adpR: 6.4, adpD: 11.2, dynVal: 8480, fpoe: -1.8, risk: "INSULATED", rawS: { re: 106, rcy: 1360, rct: 9.5 } },
+        { id: "jeanty", name: "Ashton Jeanty", pos: "RB", team: "LV", age: 23, adpR: 7.4, adpD: 6.1, dynVal: 9280, fpoe: -0.9, risk: "INSULATED", rawS: { ra: 285, ry: 1320, rtd: 10.5, re: 44, rcy: 340, rct: 2 } },
+        { id: "nabers", name: "Malik Nabers", pos: "WR", team: "NYG", age: 23, adpR: 8.2, adpD: 4.9, dynVal: 9540, fpoe: -2.4, risk: "INSULATED", rawS: { re: 108, rcy: 1340, rct: 9 } },
+        { id: "bowers", name: "Brock Bowers", pos: "TE", team: "LV", age: 24, adpR: 10.4, adpD: 5.8, dynVal: 9360, fpoe: 0.4, risk: "INSULATED", rawS: { re: 104, rcy: 1160, rct: 8.5 } },
+        { id: "mcbride", name: "Trey McBride", pos: "TE", team: "ARI", age: 27, adpR: 12.1, adpD: 8.8, dynVal: 8780, fpoe: -1.8, risk: "INSULATED", rawS: { re: 102, rcy: 1110, rct: 7.5 } },
+        { id: "allen", name: "Josh Allen", pos: "QB", team: "BUF", age: 30, adpR: 14.8, adpD: 1.2, dynVal: 9920, fpoe: 1.4, risk: "INSULATED", rawS: { py: 4250, ptd: 32, pi: 10, ry: 560, rtd: 9 } },
+        { id: "daniels", name: "Jayden Daniels", pos: "QB", team: "WAS", age: 26, adpR: 18.4, adpD: 1.6, dynVal: 9860, fpoe: 0.9, risk: "INSULATED", rawS: { py: 3900, ptd: 27, pi: 9, ry: 740, rtd: 6 } },
+        { id: "hampton", name: "Omarion Hampton", pos: "RB", team: "LAC", age: 23, adpR: 18.1, adpD: 13.2, dynVal: 8340, fpoe: -2.0, risk: "INSULATED", rawS: { ra: 250, ry: 1140, rtd: 9.5, re: 38, rcy: 290, rct: 1.5 } },
+        { id: "henry", name: "Derrick Henry", pos: "RB", team: "BAL", age: 32, adpR: 19.2, adpD: 40.5, dynVal: 3680, fpoe: 2.2, risk: "CUT_RISK", rawS: { ra: 285, ry: 1320, rtd: 13, re: 18, rcy: 130, rct: 0.5 } },
+        { id: "burrow", name: "Joe Burrow", pos: "QB", team: "CIN", age: 30, adpR: 21.5, adpD: 8.2, dynVal: 8890, fpoe: 0.6, risk: "INSULATED", rawS: { py: 4650, ptd: 36, pi: 10, ry: 160, rtd: 1.5 } },
+        { id: "pickens", name: "George Pickens", pos: "WR", team: "DAL", age: 25, adpR: 24.2, adpD: 20.4, dynVal: 7340, fpoe: -2.2, risk: "SAFE", rawS: { re: 84, rcy: 1220, rct: 8.5 } },
+        { id: "laporta", name: "Sam LaPorta", pos: "TE", team: "DET", age: 25, adpR: 26.4, adpD: 17.8, dynVal: 7740, fpoe: -1.6, risk: "INSULATED", rawS: { re: 78, rcy: 880, rct: 7.5 } },
+        { id: "kittle", name: "George Kittle", pos: "TE", team: "SF", age: 33, adpR: 23.9, adpD: 39.2, dynVal: 4120, fpoe: 2.4, risk: "CUT_RISK", rawS: { re: 74, rcy: 960, rct: 7 } }
+      ].map(function (p) {
+        p.bye = NFL_BYE_WEEKS[p.team] || 11;
+        return p;
+      });
+
+      /* =======================================================================
+         4. STATE MANAGEMENT
+         ======================================================================= */
+      function loadLS(key, fallback) {
+        try {
+          var raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+      function saveLS(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      }
+
+      var state = {
+        activeTab: "breakout",
+        leagueName: "Guest Demo League",
+        platform: "demo",
+        connLabel: "Connect League",
+        isLive: false,
+        savedLeagues: [],
+        activeLeagueUid: null,
+        cloudFeed: { isLive: false, week: 16, label: "DEMO SNAPSHOT • WK 16" },
+        scoring: loadLS(KEY_SCORING, JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr))),
+        actuals: loadLS(KEY_ACTUALS, {}),
+        telemetryOptIn: loadLS(KEY_TELEMETRY, true),
+        mcCache: {},
+        radar: {
+          players: JSON.parse(JSON.stringify(INITIAL_RADAR_PLAYERS)),
+          locFilter: "ALL",
+          posFilter: "ALL",
+          slateFilter: "satmon",
+          search: "",
+          threshold: 68,
+          sortDir: "desc",
+          showThuFriActuals: false
+        },
+        lineup: {
+          fixed: false
+        },
+        draft: {
+          redraft: { strategy: "balanced", byeMode: "spread", pick: 1, drafted: {} },
+          dynasty: { strategy: "win_now", pick: 1, drafted: {} }
+        },
+        chop: {
+          week: 10,
+          myTeamId: 1,
+          simBid: 240,
+          teams: []
+        },
+        connectTab: "sleeper",
+        sleeperUserId: null,
+        sleeperLeagues: [],
+        espnTeams: [],
+        espnLeagueName: "",
+        tourStep: 0,
+        inspectedId: null
+      };
+
+      // Apply saved location overrides
+      var savedLocs = loadLS(KEY_LOCS, {});
+      state.radar.players.forEach(function (p) {
+        if (savedLocs[p.id]) p.loc = savedLocs[p.id];
+      });
+
+      function initDemoChop() {
+        state.chop.teams = [
+          { id: 1, name: "Guest Squad (You)", score: 129.4, faab: 515, alive: true },
+          { id: 2, name: "FAAB Fortress", score: 136.2, faab: 610, alive: true },
+          { id: 3, name: "Guillotine Goblins", score: 131.8, faab: 380, alive: true },
+          { id: 4, name: "Survive & Advance", score: 124.6, faab: 460, alive: true },
+          { id: 5, name: "No Mercy Sunday", score: 118.4, faab: 225, alive: true },
+          { id: 6, name: "Blade Runners", score: 115.2, faab: 310, alive: true },
+          { id: 7, name: "Waiver Wolves", score: 109.8, faab: 160, alive: true },
+          { id: 8, name: "Edge of the Blade", score: 103.5, faab: 410, alive: true },
+          { id: 9, name: "Hanging By A Thread", score: 94.2, faab: 90, alive: true },
+          { id: 10, name: "Chopped Week 9", score: 88.4, faab: 0, alive: false },
+          { id: 11, name: "Chopped Week 8", score: 82.1, faab: 0, alive: false }
+        ];
+      }
+
+      /* =======================================================================
+         5. V3.1 HARD-BAKED BREAKOUT ENGINE & 2,000-TRIAL MONTE CARLO SIMULATOR
+         ======================================================================= */
+      function computeV31(p) {
+        var tags = [];
+        var effMod = p.mod;
+
+        // Rule 6c: Slot CB Immunity (cut negative defense-funnel penalty by 50% for slot WRs)
+        if (p.pos === "WR" && p.slot && p.mod < 0) {
+          effMod = p.mod * 0.5;
+          tags.push("Slot CB Immunity");
+        }
+
+        var raw = p.baseV30 + p.vac + effMod;
+
+        // Rule 1: Kincaid Bounce-Back Guard
+        if (p.tprr_s >= 22 && p.s_ppg > 0 && p.w15_ppr < p.s_ppg * 0.5 && effMod >= 6.0) {
+          raw += 8.5;
+          tags.push("Bounce-Back Guard +8.5");
+        }
+
+        // Rule 2: Pat Bryant TPRR Surge (up to +12.0)
+        var tprrDelta = p.tprr_15 - p.tprr_s;
+        if (p.tprr_15 >= 26 || tprrDelta >= 5.0) {
+          var tprrBoost = Math.min(12.0, Number((Math.max(0, p.tprr_15 - 24) * 1.15 + Math.max(0, tprrDelta) * 0.45).toFixed(1)));
+          if (tprrBoost > 0) {
+            raw += tprrBoost;
+            tags.push("TPRR " + p.tprr_15 + "% +" + tprrBoost);
+          }
+        }
+
+        // Rule 3: Savion Williams Late-Season Role Takeover (70/30 Override)
+        if (p.s_tp > 0 && p.l2_tp >= 16 && (p.l2_tp / p.s_tp) >= 1.55) {
+          var rtBoost = Number(Math.min(9.5, (p.l2_wopr - p.wopr) * 22 + 3.0).toFixed(1));
+          raw += Math.max(4.5, rtBoost);
+          tags.push("Role Takeover 70/30");
+        }
+
+        // Rule 4: Cross-Position Slot/Seam Vacancy
+        if (p.cross_vac > 0) {
+          raw += p.cross_vac;
+          tags.push("Cross-Pos Vac +" + p.cross_vac);
+        }
+
+        // Rule 5: WR Designed Rushing / Gadget Touch Bonus + Multi-Week Consecutive Momentum
+        if (p.pos === "WR" && p.l3_car >= 2) {
+          var rushBonus = Number(Math.min(5.0, p.l3_car * 2.2).toFixed(1));
+          raw += rushBonus;
+          tags.push("WR Rush +" + rushBonus);
+        }
+        if (p.consec_rising >= 2) {
+          raw += 4.5;
+          tags.push("Momentum +4.5");
+        }
+
+        // Rule 6a & 6b: Elite Rush Ceiling Floor (QB) & Alpha WOPR Floor
+        if (p.pos === "QB" && p.r_ypg >= 28 && p.s_ppg >= 21) {
+          raw += 7.5;
+          tags.push("Elite Rush Floor +7.5");
+        }
+        if (p.wopr >= 0.72) {
+          raw += 6.0;
+          tags.push("Alpha WOPR +6.0");
+        }
+
+        // Soft Cap: raw <= 88 ? max(25, raw) : 88 + 10.5 * tanh((raw - 88) / 14)
+        var capped = raw <= 88 ? Math.max(25, raw) : 88 + 10.5 * Math.tanh((raw - 88) / 14);
+        var finalScore = Math.min(99.0, Number(capped.toFixed(1)));
+        return { score: finalScore, tags: tags };
+      }
+
+      function scoreRawLine(r, pos, sc) {
+        var pts = 0;
+        pts += (r.py * sc.pass_yd) + (r.ptd * sc.pass_td) + (r.pfd * sc.pass_fd) + (r.pi * sc.int);
+        if (r.pi > 0 && sc.pick6) pts += (r.pi * 0.14 * sc.pick6);
+        pts += (r.p40 * sc.pass_40) + (r.p40 * 0.25 * sc.pass_td_40) + (r.p40 * 0.12 * sc.pass_td_50);
+        if (r.py >= 400) pts += sc.pass_400; else if (r.py >= 300) pts += sc.pass_300;
+        if (r.pc >= 25) pts += sc.comp_25;
+
+        pts += (r.ry * sc.rush_yd) + (r.rtd * sc.rush_td) + (r.rfd * sc.rush_fd);
+        pts += (r.r40 * sc.rush_40) + (r.r40 * 0.25 * sc.rush_td_40) + (r.r40 * 0.10 * sc.rush_td_50);
+        if (r.ry >= 200) pts += sc.rush_200; else if (r.ry >= 100) pts += sc.rush_100;
+        if (r.ra >= 20) pts += sc.car_20;
+
+        pts += (r.re * sc.rec) + (r.rcy * sc.rec_yd) + (r.rct * sc.rec_td) + (r.rcfd * sc.rec_fd);
+        pts += (r.c40 * sc.rec_40) + (r.c40 * 0.28 * sc.rec_td_40) + (r.c40 * 0.12 * sc.rec_td_50);
+        if (r.rcy >= 200) pts += sc.rec_200; else if (r.rcy >= 100) pts += sc.rec_100;
+
+        if (pos === "TE") {
+          pts += (r.re * sc.te_rec_bonus) + (r.rcfd * sc.te_fd_bonus);
+        }
+        var comb = r.ry + r.rcy;
+        if (comb >= 200) pts += sc.comb_200; else if (comb >= 100) pts += sc.comb_100;
+        pts += (r.fm * sc.fum) + (r.fm * 0.55 * sc.fum_lost);
+        return Math.max(0, pts);
+      }
+
+      function randNorm() {
+        var u = 0;
+        var v = 0;
+        while (u === 0) u = Math.random();
+        while (v === 0) v = Math.random();
+        return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+      }
+
+      function runMonteCarlo(p, force) {
+        var key = p.id + "_" + JSON.stringify(state.scoring);
+        if (!force && state.mcCache[key]) return state.mcCache[key];
+
+        var sc = state.scoring;
+        var r = p.raw;
+        var trials = 2000;
+        var results = new Float32Array(trials);
+        var boomBar = p.pos === "QB" ? 24 : p.pos === "TE" ? 14 : 18;
+        var booms = 0;
+
+        for (var i = 0; i < trials; i++) {
+          var g1 = Math.max(0.25, 1 + randNorm() * 0.28);
+          var g2 = Math.max(0.20, 1 + randNorm() * 0.34);
+          var sim = {
+            py: r.py * g1,
+            ptd: Math.max(0, Math.round(r.ptd * Math.max(0, 1 + randNorm() * 0.62))),
+            pc: r.pc * g1,
+            pfd: r.pfd * g1,
+            pi: Math.random() < Math.min(0.85, r.pi) ? (Math.random() < 0.25 ? 2 : 1) : 0,
+            p40: Math.random() < Math.min(0.8, r.p40) ? 1 : 0,
+            ry: r.ry * g2,
+            rtd: Math.max(0, Math.round(r.rtd * Math.max(0, 1 + randNorm() * 0.85))),
+            ra: r.ra * Math.max(0.4, 1 + randNorm() * 0.22),
+            rfd: r.rfd * g2,
+            r40: Math.random() < Math.min(0.7, r.r40) ? 1 : 0,
+            re: Math.max(0, r.re * g1),
+            rcy: Math.max(0, r.rcy * g2),
+            rct: Math.max(0, Math.round(r.rct * Math.max(0, 1 + randNorm() * 0.90))),
+            rcfd: Math.max(0, r.rcfd * g1),
+            c40: Math.random() < Math.min(0.75, r.c40) ? 1 : 0,
+            fm: Math.random() < r.fm ? 1 : 0
+          };
+          var s = scoreRawLine(sim, p.pos, sc);
+          results[i] = s;
+          if (s >= boomBar) booms++;
+        }
+
+        results.sort();
+        var sum = 0;
+        for (var j = 0; j < trials; j++) sum += results[j];
+        var mean = Number((sum / trials).toFixed(1));
+        var floor = Number(results[Math.floor(trials * 0.20)].toFixed(1));
+        var ceil = Number(results[Math.floor(trials * 0.85)].toFixed(1));
+        var boomPct = Math.round((booms / trials) * 100);
+
+        // Build 10 histogram buckets
+        var minV = results[0];
+        var maxV = Math.max(minV + 10, results[trials - 1]);
+        var step = (maxV - minV) / 10;
+        var buckets = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+        for (var k = 0; k < trials; k++) {
+          var idx = Math.min(9, Math.floor((results[k] - minV) / step));
+          buckets[idx]++;
+        }
+        var maxB = Math.max.apply(null, buckets) || 1;
+        var hist = buckets.map(function (cnt, idx) {
+          return {
+            cnt: cnt,
+            pct: Math.round((cnt / maxB) * 100),
+            lbl: Math.round(minV + idx * step) + "-" + Math.round(minV + (idx + 1) * step)
+          };
+        });
+
+        var basePts = Number(((r.py * sc.pass_yd) + (r.ptd * sc.pass_td) + (r.pi * sc.int) + (r.ry * sc.rush_yd) + (r.rtd * sc.rush_td) + (r.re * sc.rec) + (r.rcy * sc.rec_yd) + (r.rct * sc.rec_td)).toFixed(1));
+        var fdPts = Number(((r.pfd * sc.pass_fd) + (r.rfd * sc.rush_fd) + (r.rcfd * sc.rec_fd)).toFixed(1));
+        var tepPts = p.pos === "TE" ? Number(((r.re * sc.te_rec_bonus) + (r.rcfd * sc.te_fd_bonus)).toFixed(1)) : 0;
+        var bigPts = Number(((r.p40 * (sc.pass_40 + 0.25 * sc.pass_td_40)) + (r.r40 * (sc.rush_40 + 0.25 * sc.rush_td_40)) + (r.c40 * (sc.rec_40 + 0.28 * sc.rec_td_40))).toFixed(1));
+        var milePts = Number(Math.max(0, mean - basePts - fdPts - tepPts - bigPts).toFixed(1));
+
+        var out = {
+          mean: mean, floor: floor, ceil: ceil, boomPct: boomPct, hist: hist,
+          breakdown: { basePts: basePts, fdPts: fdPts, tepPts: tepPts, bigPts: bigPts, milePts: milePts }
+        };
+        state.mcCache[key] = out;
+        return out;
+      }
+
+      /* =======================================================================
+         6. UTILITY HELPERS
+         ======================================================================= */
+      function esc(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function normName(s) {
+        return String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      }
+
+      function showToast(msg, kind) {
+        var wrap = document.getElementById("toast-container");
+        if (!wrap) return;
+        var el = document.createElement("div");
+        el.className = kind === "success" ? "toast toast-success" : "toast";
+        el.textContent = msg;
+        wrap.appendChild(el);
+        setTimeout(function () {
+          el.style.opacity = "0";
+          setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 250);
+        }, 2800);
+      }
+
+      function buildStrictTelemetryPayload() {
+        var rows = state.radar.players.map(function (p) {
+          var v = computeV31(p);
+          var mc = runMonteCarlo(p);
+          var act = state.actuals[p.id] !== undefined ? Number(state.actuals[p.id]) : (p.actualThuFri !== undefined ? p.actualThuFri : null);
+          return {
+            player_name: p.name,
+            pos: p.pos,
+            team: p.team,
+            v31_score: v.score,
+            proj_mean: mc.mean,
+            actual_pts: act
+          };
+        });
+        return {
+          schema_version: "gridironos_player_stats_only_v6",
+          week: state.cloudFeed.week || 16,
+          engine_version: "V3.1",
+          scoring_preset: state.scoring.id || "custom",
+          players: rows
+        };
+      }
+
+      /* =======================================================================
+         7. MASTER RENDERER & HEADER SYNC
+         ======================================================================= */
+      function renderAll() {
+        var lblScore = document.getElementById("header-scoring-label");
+        if (lblScore) lblScore.textContent = state.scoring.shortName || state.scoring.name;
+
+        var lblConn = document.getElementById("conn-btn-label");
+        if (lblConn) lblConn.textContent = state.connLabel;
+
+        var dotConn = document.getElementById("conn-dot");
+        if (dotConn) dotConn.className = state.isLive ? "dot dot-emerald" : "dot dot-amber";
+
+        var sub = document.getElementById("header-league-sub");
+        if (sub) sub.textContent = state.leagueName + " • Breakout Radar V3.1, Lineup Optimizer, Draft & CHOPBLOCK";
+
+        var cf = document.getElementById("cloud-feed-badge");
+        if (cf) {
+          cf.textContent = state.cloudFeed.label;
+          cf.className = state.cloudFeed.isLive ? "badge badge-emerald" : "badge badge-slate";
+        }
+
+        renderLeagueTabs();
+
+        var navBtns = document.querySelectorAll(".nav-btn");
+        for (var i = 0; i < navBtns.length; i++) {
+          var t = navBtns[i].getAttribute("data-tab");
+          navBtns[i].className = t === state.activeTab ? "nav-btn active" : "nav-btn";
+        }
+
+        if (state.activeTab === "breakout") renderBreakoutTab();
+        else if (state.activeTab === "roster") renderLineupTab();
+        else if (state.activeTab === "redraft" || state.activeTab === "dynasty") renderDraftTab(state.activeTab);
+        else if (state.activeTab === "chop") renderChopTab();
+      }
+
+      /* =======================================================================
+         8. TAB 1 — BREAKOUT RADAR V3.1
+         ======================================================================= */
+      function renderBreakoutTab(rowsOnly) {
+        var r = state.radar;
+        var enriched = r.players.map(function (p) {
+          var v = computeV31(p);
+          var mc = runMonteCarlo(p);
+          var fpoe = Number((p.s_ppg - p.s_xfp).toFixed(1));
+          var act = state.actuals[p.id] !== undefined ? state.actuals[p.id] : (r.showThuFriActuals && p.actualThuFri !== undefined ? p.actualThuFri : null);
+          return { p: p, score: v.score, tags: v.tags, mc: mc, fpoe: fpoe, act: act };
+        });
+
+        var filtered = enriched.filter(function (item) {
+          var p = item.p;
+          if (r.locFilter === "MINE" && p.loc !== "MINE") return false;
+          if (r.locFilter === "FA" && p.loc !== "FA") return false;
+          if (r.locFilter === "MINE_FA" && p.loc === "OTHER") return false;
+          if (r.locFilter === "OTHER" && p.loc !== "OTHER") return false;
+          if (r.posFilter !== "ALL" && p.pos !== r.posFilter) return false;
+          if (r.slateFilter !== "ALL" && p.slate !== r.slateFilter) return false;
+          if (r.search && (p.name + " " + p.team).toLowerCase().indexOf(r.search.toLowerCase()) === -1) return false;
+          return true;
+        }).sort(function (a, b) { return r.sortDir === "asc" ? a.score - b.score : b.score - a.score; });
+
+        var flaggedCount = filtered.filter(function (x) { return x.score >= r.threshold; }).length;
+        var smashCount = filtered.filter(function (x) { return x.score >= 78; }).length;
+        var graded = filtered.filter(function (x) { return x.act !== null; });
+        var mae = graded.length ? (graded.reduce(function (s, x) { return s + Math.abs(x.act - x.mc.mean); }, 0) / graded.length).toFixed(2) : "—";
+        var flaggedGraded = graded.filter(function (x) { return x.score >= r.threshold; });
+        var hits = flaggedGraded.filter(function (x) {
+          var bar = x.p.pos === "QB" ? 24 : x.p.pos === "TE" ? 14 : 18;
+          return x.act >= bar;
+        }).length;
+        var hitRate = flaggedGraded.length ? Math.round((hits / flaggedGraded.length) * 100) + "%" : "—";
+
+        var locDefs = [
+          ["ALL", "All Locations"],
+          ["MINE", "★ My Roster"],
+          ["FA", "⚡ Free Agents"],
+          ["MINE_FA", "★ Mine + FA"],
+          ["OTHER", "🔒 Other Rosters"]
+        ];
+        var locHtml = locDefs.map(function (pair) {
+          var btnCls = r.locFilter === pair[0] ? "btn btn-sm btn-cyan" : "btn btn-sm";
+          return '<button type="button" class="' + btnCls + '" data-action="set-loc-filter" data-id="' + pair[0] + '">' + pair[1] + "</button>";
+        }).join("");
+
+        var posHtml = ["ALL", "QB", "RB", "WR", "TE"].map(function (pos) {
+          var btnCls = r.posFilter === pos ? "btn btn-xs btn-cyan" : "btn btn-xs";
+          return '<button type="button" class="' + btnCls + '" data-action="set-pos-filter" data-id="' + pos + '">' + pos + "</button>";
+        }).join("");
+
+        var satCnt = r.players.filter(function (p) { return p.slate === "satmon"; }).length;
+        var thuCnt = r.players.filter(function (p) { return p.slate === "thufri"; }).length;
+        var wkNum = state.cloudFeed.week || 16;
+        var slateHtml = [
+          ["satmon", "Sat-Mon (" + satCnt + ")"],
+          ["thufri", "Thu/Fri (" + thuCnt + ")"],
+          ["ALL", "All Week " + wkNum + " (" + r.players.length + ")"]
+        ].map(function (pair) {
+          var btnCls = r.slateFilter === pair[0] ? "btn btn-xs btn-emerald" : "btn btn-xs";
+          return '<button type="button" class="' + btnCls + '" data-action="set-slate-filter" data-id="' + pair[0] + '">' + pair[1] + "</button>";
+        }).join("");
+
+        var rowsHtml = filtered.map(function (item) {
+          var p = item.p;
+          var scoreCls = item.score >= 78 ? "color:#34d399" : item.score >= r.threshold ? "color:#38bdf8" : "color:#94a3b8";
+          var tierBadge = item.score >= 78
+            ? '<span class="badge badge-emerald">SMASH</span>'
+            : item.score >= r.threshold
+              ? '<span class="badge badge-cyan">FLAG</span>'
+              : '<span class="badge badge-slate">NO FLAG</span>';
+
+          var locBadgeCls = p.loc === "MINE" ? "badge badge-cyan" : p.loc === "FA" ? "badge badge-emerald" : "badge badge-slate";
+          var locText = p.loc === "MINE" ? "★ MY ROSTER" : p.loc === "FA" ? "⚡ FREE AGENT" : "🔒 OTHER";
+
+          var tagsHtml = item.tags.slice(0, 2).map(function (t) {
+            return '<span class="badge badge-amber" style="font-size:9px;">' + esc(t) + "</span>";
+          }).join(" ");
+
+          var usageStr = p.pos === "QB"
+            ? "Rush " + p.r_ypg + " yds/g • " + p.w15_pa + " PA"
+            : "WOPR " + p.wopr.toFixed(2) + " • TPRR " + p.tprr_15 + "%";
+
+          var fpoeColor = item.fpoe <= -1.5 ? "color:#34d399" : item.fpoe >= 2.0 ? "color:#f43f5e" : "color:#94a3b8";
+          var actVal = item.act !== null ? item.act : "";
+          var diffHtml = "";
+          if (item.act !== null) {
+            var diff = Number((item.act - item.mc.mean).toFixed(1));
+            var diffColor = diff >= 0 ? "color:#34d399" : "color:#f43f5e";
+            diffHtml = '<span class="mono" style="font-size:10px;margin-left:6px;' + diffColor + '">' + (diff >= 0 ? "+" : "") + diff + "</span>";
+          }
+
+          return '<tr class="clickable" data-action="inspect-player" data-id="' + p.id + '">'
+            + '<td><div class="row" style="gap:8px;flex-wrap:nowrap;">'
+            + '<span class="pos-pill pos-' + p.pos + '">' + p.pos + "</span>"
+            + '<div style="min-width:0;">'
+            + '<div class="row" style="gap:6px;"><strong style="color:#fff;">' + esc(p.name) + '</strong>'
+            + '<button type="button" class="' + locBadgeCls + '" data-action="cycle-loc" data-id="' + p.id + '" style="cursor:pointer;">' + locText + "</button></div>"
+            + '<div class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + " " + p.opp + " • Def #" + p.defRk + " • Imp " + p.implied + "</div>"
+            + "</div></div></td>"
+            + '<td class="text-center"><div class="mono" style="font-size:15px;font-weight:900;' + scoreCls + '">' + item.score.toFixed(1) + "</div>"
+            + '<div style="margin-top:3px;">' + tierBadge + "</div>"
+            + (tagsHtml ? '<div style="margin-top:4px;display:flex;gap:3px;justify-content:center;flex-wrap:wrap;">' + tagsHtml + "</div>" : "")
+            + "</td>"
+            + '<td class="text-center mono" style="font-size:11px;color:#cbd5e1;">' + usageStr + "</td>"
+            + '<td class="text-center mono" style="font-size:12px;font-weight:800;' + fpoeColor + '">' + (item.fpoe > 0 ? "+" : "") + item.fpoe + "</td>"
+            + '<td class="text-center mono" style="font-size:12px;"><span style="color:#94a3b8;">' + item.mc.floor + '</span> / <strong style="color:#fff;font-size:13px;">' + item.mc.mean + '</strong> / <span style="color:#34d399;">' + item.mc.ceil + "</span></td>"
+            + '<td class="text-center mono" style="font-size:12px;font-weight:800;color:' + (item.mc.boomPct >= 45 ? "#34d399" : "#cbd5e1") + ';">' + item.mc.boomPct + "%</td>"
+            + '<td class="text-right"><input type="number" step="0.1" class="input input-sm" data-action="edit-actual" data-id="' + p.id + '" value="' + actVal + '" placeholder="—" />' + diffHtml + "</td>"
+            + "</tr>";
+        }).join("");
+
+        var kpiInnerHtml = '<div class="kpi-box"><div class="kpi-label">Flagged Breakouts (&ge;' + r.threshold + ')</div><div class="kpi-val" style="color:#34d399;">' + flaggedCount + ' <span class="kpi-sub">/ ' + filtered.length + ' shown</span></div></div>'
+          + '<div class="kpi-box"><div class="kpi-label">Smash Tier (&ge;78)</div><div class="kpi-val" style="color:#38bdf8;">' + smashCount + ' <span class="kpi-sub">elite ceiling</span></div></div>'
+          + '<div class="kpi-box"><div class="kpi-label">Avg Model Error (MAE)</div><div class="kpi-val" style="color:#f59e0b;">' + mae + ' <span class="kpi-sub">pts (' + graded.length + ' graded)</span></div></div>'
+          + '<div class="kpi-box"><div class="kpi-label">Flag Hit Rate %</div><div class="kpi-val" style="color:#e2e8f0;">' + hitRate + ' <span class="kpi-sub">(' + hits + '/' + flaggedGraded.length + ')</span></div></div>';
+
+        if (rowsOnly) {
+          var tbodyEl = document.getElementById("radar-tbody");
+          var kpiEl = document.getElementById("radar-kpi-grid");
+          if (tbodyEl && kpiEl) {
+            tbodyEl.innerHTML = rowsHtml;
+            kpiEl.innerHTML = kpiInnerHtml;
+            return;
+          }
+        }
+
+        var html = '<div class="stack">'
+          + '<div id="radar-kpi-grid" class="kpi-grid">'
+          + kpiInnerHtml
+          + "</div>"
+
+          + '<div class="card card-pad stack" style="gap:10px;">'
+          + '<div class="row-between">'
+          + '<div class="row"><span class="badge badge-emerald">⚡ Engine: Breakout Radar V3.1 • Hard-Baked</span><span class="kpi-sub">All 6 breakout rules permanently active</span></div>'
+          + '<input type="text" class="input" data-action="search-radar" value="' + esc(r.search) + '" placeholder="Search player or team..." style="max-width:220px;padding:5px 10px;font-size:12px;" />'
+          + "</div>"
+          + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">'
+          + '<div class="row">' + locHtml + "</div>"
+          + '<div class="row">' + posHtml + '<span style="width:1px;height:18px;background:var(--border);"></span>' + slateHtml + "</div>"
+          + "</div>"
+          + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">'
+          + '<div class="row">'
+          + '<span class="kpi-label">Min Score:</span>'
+          + '<input type="range" min="55" max="85" value="' + r.threshold + '" data-action="set-threshold" style="width:110px;" />'
+          + '<span class="mono" style="font-weight:800;color:#38bdf8;">' + r.threshold + "</span>"
+          + '<button type="button" class="btn btn-xs ' + (r.sortDir === "asc" ? "btn-cyan" : "") + '" data-action="toggle-sort-dir">' + (r.sortDir === "asc" ? "Sort: Low → High ↑" : "Sort: High → Low ↓") + "</button>"
+          + '<button type="button" class="btn btn-xs ' + (r.showThuFriActuals ? "btn-emerald" : "") + '" data-action="toggle-thufri-actuals">' + (r.showThuFriActuals ? "✓ Thu/Fri Actuals Shown" : "Show Thu/Fri Actuals") + "</button>"
+          + "</div>"
+          + '<div class="row">'
+          + '<button type="button" class="btn btn-xs" data-action="open-csv">Import CSV</button>'
+          + '<button type="button" class="btn btn-xs btn-cyan" data-action="export-csv">Export Locked Predictions CSV</button>'
+          + "</div></div></div>"
+
+          + '<div class="card"><div class="table-wrap"><table><thead><tr>'
+          + "<th>Player / Location / Matchup</th>"
+          + '<th class="text-center"><span class="tip" data-tip="0-99 Breakout Likelihood Index (78+ SMASH, 68-77 FLAG, <68 NO FLAG). Separate from fantasy points.">V3.1 Score &#9432;</span></th>'
+          + '<th class="text-center"><span class="tip" data-tip="WOPR = Weighted Opportunity Rating. TPRR = Targets Per Route Run (26%+ is elite).">WOPR / TPRR &#9432;</span></th>'
+          + '<th class="text-center"><span class="tip" data-tip="Fantasy Points Over Expected. Negative FPOE (-1.5 or lower) signals positive TD/yard regression ahead.">FPOE &#9432;</span></th>'
+          + '<th class="text-center"><span class="tip" data-tip="2,000-Trial Monte Carlo projection under your active Scoring Matrix: Floor (20th pct) / Mean / Ceiling (85th pct).">Floor / Mean / Ceil &#9432;</span></th>'
+          + '<th class="text-center">Boom %</th>'
+          + '<th class="text-right">Actual Wk 16</th>'
+          + "</tr></thead><tbody id=\"radar-tbody\">" + rowsHtml + "</tbody></table></div></div></div>";
+
+        document.getElementById("app-viewport").innerHTML = html;
+      }
+
+      /* =======================================================================
+         9. TAB 2 — MY LINEUP OPTIMIZER
+         ======================================================================= */
+      function renderLineupTab() {
+        var myPlayers = state.radar.players.filter(function (p) { return p.loc === "MINE"; });
+
+        if (myPlayers.length === 0) {
+          document.getElementById("app-viewport").innerHTML = '<div class="card card-pad stack" style="text-align:center;padding:36px 20px;">'
+            + '<div style="font-size:18px;font-weight:900;color:#fff;">No Roster Players Synced Yet</div>'
+            + '<div style="font-size:13px;color:#94a3b8;max-width:460px;margin:0 auto;">Sync your Sleeper, ESPN, or Yahoo league—or click any player&#39;s location badge on Breakout Radar to tag them as <strong>★ MY ROSTER</strong>.</div>'
+            + '<div style="margin-top:8px;"><button type="button" class="btn btn-cyan-solid" data-action="open-connect" data-tab="sleeper">Connect League</button></div>'
+            + "</div>";
+          return;
+        }
+
+        // Score all rostered players with Monte Carlo and sort by projected Mean
+        var pool = myPlayers.map(function (p) {
+          return { p: p, mc: runMonteCarlo(p), v: computeV31(p) };
+        }).sort(function (a, b) { return b.mc.mean - a.mc.mean; });
+
+        var usedIds = {};
+        function pickBest(allowedPos) {
+          for (var i = 0; i < pool.length; i++) {
+            var item = pool[i];
+            if (!usedIds[item.p.id] && allowedPos.indexOf(item.p.pos) !== -1) {
+              usedIds[item.p.id] = true;
+              return item;
+            }
+          }
+          return null;
+        }
+
+        var slotDefs = [
+          { slot: "QB", pos: ["QB"] },
+          { slot: "RB1", pos: ["RB"] },
+          { slot: "RB2", pos: ["RB"] },
+          { slot: "WR1", pos: ["WR"] },
+          { slot: "WR2", pos: ["WR"] },
+          { slot: "TE", pos: ["TE"] },
+          { slot: "FLEX1", pos: ["RB", "WR", "TE"] },
+          { slot: "FLEX2", pos: ["RB", "WR", "TE"] },
+          { slot: "FLEX3", pos: ["RB", "WR", "TE"] }
+        ];
+
+        var starters = [];
+        slotDefs.forEach(function (def) {
+          var picked = pickBest(def.pos);
+          if (picked) {
+            starters.push({ slot: def.slot, p: picked.p, mc: picked.mc, v: picked.v });
+          }
+        });
+
+        var benchList = pool.filter(function (item) { return !usedIds[item.p.id]; });
+
+        var totMean = starters.reduce(function (s, x) { return s + x.mc.mean; }, 0).toFixed(1);
+        var totFloor = starters.reduce(function (s, x) { return s + x.mc.floor; }, 0).toFixed(1);
+        var totCeil = starters.reduce(function (s, x) { return s + x.mc.ceil; }, 0).toFixed(1);
+
+        var bannerHtml = '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP AUTO-BUILT (' + esc(state.leagueName) + ')</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Top ' + starters.length + ' starters automatically slotted by 2,000-trial Monte Carlo Mean under <strong>' + esc(state.scoring.shortName) + '</strong>.</div></div><button type="button" class="btn btn-sm btn-cyan" data-action="switch-tab" data-tab="breakout">Scout Waiver Wire →</button></div>';
+
+        var starterRows = starters.map(function (s) {
+          return '<tr class="clickable" data-action="inspect-player" data-id="' + s.p.id + '">'
+            + '<td><span class="pos-pill pos-' + s.p.pos + '" style="width:50px;">' + s.slot + "</span></td>"
+            + '<td><strong style="color:#fff;">' + esc(s.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + s.p.team + " " + s.p.opp + "</span>"
+            + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + "</td>"
+            + '<td class="text-right mono" style="font-size:12px;"><span style="color:#94a3b8;">' + s.mc.floor + '</span> / <strong style="color:#fff;">' + s.mc.mean + '</strong> / <span style="color:#34d399;">' + s.mc.ceil + "</span></td>"
+            + "</tr>";
+        }).join("");
+
+        var benchRows = benchList.length
+          ? benchList.map(function (b) {
+              return '<tr class="clickable" data-action="inspect-player" data-id="' + b.p.id + '">'
+                + '<td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + "</span></td>"
+                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span></td>"
+                + '<td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + b.mc.floor + " / <strong>" + b.mc.mean + "</strong> / " + b.mc.ceil + "</td>"
+                + "</tr>";
+            }).join("")
+          : '<tr><td colspan="3" style="text-align:center;color:#64748b;font-size:12px;padding:14px;">All rostered players are currently in the starting lineup.</td></tr>';
+
+        // Dynamic FLEX bubble comparison: last FLEX starter vs top bench RB/WR/TE
+        var flexStarter = null;
+        for (var fi = starters.length - 1; fi >= 0; fi--) {
+          if (["RB", "WR", "TE"].indexOf(starters[fi].p.pos) !== -1) {
+            flexStarter = starters[fi];
+            break;
+          }
+        }
+        var topBenchFlex = benchList.find(function (b) { return ["RB", "WR", "TE"].indexOf(b.p.pos) !== -1; }) || null;
+
+        var h2hHtml = "";
+        if (flexStarter && topBenchFlex) {
+          var diff = Number((flexStarter.mc.mean - topBenchFlex.mc.mean).toFixed(1));
+          h2hHtml = '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong>' + esc(flexStarter.p.name) + " (" + flexStarter.p.pos + ", " + flexStarter.p.team + " " + flexStarter.p.opp + ')</strong><span class="badge badge-emerald">START (' + flexStarter.slot + ')</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + flexStarter.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flexStarter.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + flexStarter.mc.ceil + "</div></div></div></div>"
+            + '<div class="kpi-box"><div class="row-between"><strong>' + esc(topBenchFlex.p.name) + " (" + topBenchFlex.p.pos + ", " + topBenchFlex.p.team + " " + topBenchFlex.p.opp + ')</strong><span class="badge badge-slate">BENCH (' + (diff >= 0 ? "-" : "+") + Math.abs(diff) + ' pts)</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + topBenchFlex.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + topBenchFlex.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + topBenchFlex.mc.ceil + "</div></div></div></div>";
+        } else {
+          h2hHtml = '<div class="kpi-box" style="font-size:12px;color:#94a3b8;">Add or sync more RB/WR/TE depth to compare your closest FLEX start/sit decision head-to-head.</div>';
+        }
+
+        var html = '<div class="stack">'
+          + bannerHtml
+          + '<div class="kpi-grid">'
+          + '<div class="kpi-box"><div class="kpi-label">Starter Total Mean</div><div class="kpi-val" style="color:#38bdf8;">' + totMean + "</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Starter Floor (20%)</div><div class="kpi-val" style="color:#cbd5e1;">' + totFloor + "</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Starter Ceiling (85%)</div><div class="kpi-val" style="color:#34d399;">' + totCeil + "</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">My Roster Count</div><div class="kpi-val" style="color:#f59e0b;">' + myPlayers.length + "</div></div>"
+          + "</div>"
+          + '<div class="two-col">'
+          + '<div class="stack">'
+          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for Monte Carlo Sim</span></div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Floor / Mean / Ceil</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
+          + '<div class="card"><div class="card-header"><strong>Bench (' + benchList.length + ')</strong></div><div class="table-wrap"><table><tbody>' + benchRows + "</tbody></table></div></div>"
+          + "</div>"
+          + '<div class="card card-pad stack">'
+          + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">Closest FLEX Start/Sit Decision (' + esc(state.scoring.shortName) + ")</div>"
+          + h2hHtml
+          + "</div></div></div>";
+
+        document.getElementById("app-viewport").innerHTML = html;
+      }
+
+      /* =======================================================================
+         10. TABS 3 & 4 — REDRAFT & DYNASTY DRAFT ROOMS (ISOLATED ENGINES)
+         ======================================================================= */
+      function scoreDraftAsset(p, mode, strat) {
+        var sc = state.scoring;
+        var r = p.rawS;
+        var pts = ((r.py || 0) * sc.pass_yd) + ((r.ptd || 0) * sc.pass_td) + ((r.pi || 0) * sc.int)
+          + ((r.ry || 0) * sc.rush_yd) + ((r.rtd || 0) * sc.rush_td)
+          + ((r.re || 0) * sc.rec) + ((r.rcy || 0) * sc.rec_yd) + ((r.rct || 0) * sc.rec_td)
+          + (p.pos === "TE" ? (r.re || 0) * sc.te_rec_bonus : 0);
+        var base = { QB: 285, RB: 185, WR: 195, TE: 135 }[p.pos] || 180;
+        var vorp = Number((pts - base).toFixed(1));
+
+        if (mode === "redraft") {
+          if (strat === "hero_rb" && p.pos === "RB" && vorp >= 90) vorp += 15;
+          if (strat === "zero_rb" && p.pos === "WR") vorp += 14;
+          if (strat === "zero_rb" && p.pos === "RB" && p.adpR <= 16) vorp -= 22;
+          return { val: Number(vorp.toFixed(1)), pts: Math.round(pts) };
+        }
+        var dVal = p.dynVal + (p.pos === "QB" ? 350 : 0) + (p.pos === "TE" ? Math.round(sc.te_rec_bonus * 800) : 0);
+        if (strat === "win_now") dVal += Math.round(vorp * 14);
+        if (strat === "productive_struggle" && p.age <= 24) dVal += 650;
+        if (strat === "rebuild") {
+          if (p.age <= 24) dVal += 1100;
+          else if (p.age >= 28) dVal -= 1600;
+          if (p.risk === "CUT_RISK") dVal -= 1200;
+        }
+        return { val: Math.max(1000, Math.round(dVal)), pts: Math.round(pts) };
+      }
+
+      function renderDraftTab(mode) {
+        var ws = state.draft[mode];
+        var isR = mode === "redraft";
+        var strats = isR
+          ? [["balanced", "Balanced"], ["hero_rb", "Hero-RB"], ["zero_rb", "Zero-RB"]]
+          : [["win_now", "Win-Now"], ["productive_struggle", "Productive Struggle"], ["rebuild", "Full Rebuild"]];
+
+        var myRoster = [];
+        var myByes = {};
+        Object.keys(ws.drafted).forEach(function (pid) {
+          if (ws.drafted[pid].by === "ME") {
+            var pl = DRAFT_POOL.find(function (x) { return x.id === pid; });
+            if (pl) {
+              myRoster.push(pl);
+              myByes[pl.bye] = (myByes[pl.bye] || 0) + 1;
+            }
+          }
+        });
+
+        var avail = DRAFT_POOL.filter(function (p) { return !ws.drafted[p.id]; }).map(function (p) {
+          var s = scoreDraftAsset(p, mode, ws.strategy);
+          return { p: p, val: s.val, pts: s.pts };
+        }).sort(function (a, b) { return b.val - a.val; });
+
+        var maxV = avail.length ? avail[0].val : 100;
+        var minV = avail.length ? avail[avail.length - 1].val : 0;
+        var span = Math.max(1, maxV - minV);
+        var tiers = [
+          { title: "TIER 1 — ELITE CORNERSTONES", items: [] },
+          { title: "TIER 2 — DIFFERENCE MAKERS", items: [] },
+          { title: "TIER 3 — CORE VALUE TARGETS", items: [] }
+        ];
+        avail.forEach(function (it) {
+          var norm = (maxV - it.val) / span;
+          if (norm < 0.28) tiers[0].items.push(it);
+          else if (norm < 0.62) tiers[1].items.push(it);
+          else tiers[2].items.push(it);
+        });
+
+        var stratBtns = strats.map(function (pair) {
+          var activeCls = ws.strategy === pair[0] ? (isR ? "btn btn-sm btn-emerald" : "btn btn-sm btn-violet") : "btn btn-sm";
+          return '<button type="button" class="' + activeCls + '" data-action="set-draft-strat" data-mode="' + mode + '" data-id="' + pair[0] + '">' + pair[1] + "</button>";
+        }).join("");
+
+        var tiersHtml = tiers.filter(function (t) { return t.items.length > 0; }).map(function (t) {
+          var cliffBadge = t.items.length <= 2 ? '<span class="badge badge-amber">CLIFF ALERT (' + t.items.length + " LEFT)</span>" : "";
+          var rows = t.items.map(function (it) {
+            var p = it.p;
+            var byeWarn = isR && ws.byeMode === "spread" && myByes[p.bye] ? '<span class="badge badge-amber">BYE CLASH W' + p.bye + "</span>" : "";
+            var cutWarn = !isR && p.risk === "CUT_RISK" ? '<span class="badge badge-rose">⚠ CUT RISK</span>' : "";
+            var buyLow = p.fpoe <= -1.5 ? '<span class="badge badge-emerald">BUY LOW (' + p.fpoe + ")</span>" : "";
+            return "<tr>"
+              + '<td><div class="row" style="gap:8px;"><span class="pos-pill pos-' + p.pos + '">' + p.pos + '</span><div><strong style="color:#fff;">' + esc(p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + " • Age " + p.age + " • W" + p.bye + "</span><div class='row' style='margin-top:3px;gap:4px;'>" + byeWarn + cutWarn + buyLow + "</div></div></div></td>"
+              + '<td class="text-right mono"><div style="font-weight:800;color:' + (isR ? "#34d399" : "#a78bfa") + ';">' + (isR ? it.val + " VORP" : it.val.toLocaleString() + " VAL") + '</div><div style="font-size:10px;color:#94a3b8;">' + it.pts + " Pts • ADP " + (isR ? p.adpR : p.adpD) + "</div></td>"
+              + '<td class="text-right"><div class="row" style="justify-content:flex-end;gap:5px;">'
+              + '<button type="button" class="btn btn-xs btn-emerald-solid" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + p.id + '">Draft Player</button>'
+              + '<button type="button" class="btn btn-xs" data-action="draft-player" data-mode="' + mode + '" data-by="OPP" data-id="' + p.id + '">Taken</button>'
+              + "</div></td></tr>";
+          }).join("");
+          return '<div class="card"><div class="card-header"><div class="row"><strong>' + t.title + "</strong>" + cliffBadge + '</div><span class="mono" style="font-size:11px;color:#94a3b8;">' + t.items.length + ' Avail</span></div><div class="table-wrap"><table><tbody>' + rows + "</tbody></table></div></div>";
+        }).join("");
+
+        var topRec = avail[0] || null;
+        var pivot = avail.find(function (x) { return topRec && x.p.id !== topRec.p.id && x.p.fpoe <= -1.5; }) || avail[1] || null;
+
+        var rosterHtml = myRoster.length
+          ? myRoster.map(function (p) {
+              return '<div class="row-between" style="padding:6px 0;border-bottom:1px solid var(--border);"><div class="row"><span class="pos-pill pos-' + p.pos + '">' + p.pos + "</span><strong>" + esc(p.name) + '</strong></div><span class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + " W" + p.bye + "</span></div>";
+            }).join("")
+          : '<div style="font-size:12px;color:#64748b;padding:8px 0;">No players drafted yet. Click Draft Player on the board.</div>';
+
+        var html = '<div class="two-col">'
+          + '<div class="stack">'
+          + '<div class="card card-pad row-between">'
+          + '<div class="row"><span class="kpi-label">' + (isR ? "10T Snake Strategy:" : "12T SFLEX+TEP Strategy:") + "</span>" + stratBtns
+          + (isR ? '<button type="button" class="btn btn-sm btn-amber" data-action="toggle-bye-mode">Bye: ' + (ws.byeMode === "spread" ? "Spread" : "Punt-a-Week") + "</button>" : "")
+          + "</div>"
+          + '<div class="row">'
+          + '<button type="button" class="btn btn-sm btn-cyan" data-action="sim-draft" data-mode="' + mode + '">Sim to My Pick</button>'
+          + '<button type="button" class="btn btn-sm btn-rose" data-action="reset-draft" data-mode="' + mode + '">Reset Draft</button>'
+          + "</div></div>"
+          + tiersHtml
+          + "</div>"
+          + '<div class="stack">'
+          + '<div class="card card-pad stack">'
+          + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">AI Draft Coach (Pick #' + ws.pick + ")</div>"
+          + (topRec ? '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="kpi-label" style="color:#34d399;">1. Recommended Pick</div><div class="row-between" style="margin-top:6px;"><strong>' + esc(topRec.p.name) + " (" + topRec.p.pos + ')</strong><button type="button" class="btn btn-xs btn-emerald-solid" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + topRec.p.id + '">Draft</button></div><div style="font-size:11px;color:#94a3b8;margin-top:4px;">Optimal value under ' + esc(state.scoring.shortName) + " &amp; " + ws.strategy + " build.</div></div>" : "")
+          + (pivot ? '<div class="kpi-box"><div class="kpi-label" style="color:#38bdf8;">2. Contrarian Buy-Low Pivot</div><div class="row-between" style="margin-top:6px;"><strong>' + esc(pivot.p.name) + " (" + pivot.p.pos + ')</strong><span class="badge badge-emerald">FPOE ' + pivot.p.fpoe + '</span></div><div style="font-size:11px;color:#94a3b8;margin-top:4px;">Strong negative-FPOE regression upside at ADP ' + (isR ? pivot.p.adpR : pivot.p.adpD) + ".</div></div>" : "")
+          + "</div>"
+          + '<div class="card card-pad"><div style="font-weight:800;font-size:13px;margin-bottom:6px;">Your Roster (' + myRoster.length + ")</div>" + rosterHtml + "</div>"
+          + "</div></div>";
+
+        document.getElementById("app-viewport").innerHTML = html;
+      }
+
+      /* =======================================================================
+         11. TAB 5 — CHOP WAR ROOM (CHOPBLOCK)
+         ======================================================================= */
+      function renderChopTab() {
+        var alive = state.chop.teams.filter(function (t) { return t.alive; }).sort(function (a, b) { return b.score - a.score; });
+        var chopped = state.chop.teams.filter(function (t) { return !t.alive; });
+        var cutoff = alive.length ? alive[alive.length - 1].score : 0;
+        var myTeam = alive.find(function (t) { return t.id === state.chop.myTeamId; }) || alive[0];
+        var buffer = myTeam ? (myTeam.score - cutoff).toFixed(1) : "0.0";
+        var maxFaab = alive.reduce(function (m, t) { return Math.max(m, t.faab); }, 100);
+
+        var rows = alive.map(function (t, idx) {
+          var isBottom = idx === alive.length - 1;
+          var divider = isBottom ? '<tr><td colspan="4" style="padding:0;"><div class="chop-divider">✂ ── ELIMINATION SAFETY LINE (LOWEST SCORE CHOPPED) ── ✂</div></td></tr>' : "";
+          var rowBg = t.id === state.chop.myTeamId ? "background:rgba(52,211,153,0.08);" : "";
+          var statusBadge = isBottom ? '<span class="badge badge-rose">CHOP ZONE</span>' : '<span class="badge badge-emerald">SAFE</span>';
+          return divider + '<tr style="' + rowBg + '">'
+            + '<td class="mono" style="color:#64748b;">#' + (idx + 1) + "</td>"
+            + '<td><strong style="color:' + (t.id === state.chop.myTeamId ? "#6ee7b7" : "#fff") + ';">' + esc(t.name) + "</strong></td>"
+            + '<td class="text-right mono" style="color:#34d399;font-weight:700;">$' + t.faab + "</td>"
+            + '<td class="text-right mono"><strong style="color:#fff;margin-right:8px;">' + t.score.toFixed(1) + "</strong>" + statusBadge + "</td>"
+            + "</tr>";
+        }).join("");
+
+        var simBid = state.chop.simBid;
+        var winProb = Math.min(99, Math.max(8, Math.round((simBid / Math.max(1, maxFaab * 0.62)) * 78)));
+
+        var html = '<div class="stack">'
+          + '<div class="kpi-grid">'
+          + '<div class="kpi-box"><div class="kpi-label">Elimination Safety Line</div><div class="kpi-val" style="color:#f43f5e;">' + cutoff.toFixed(1) + " pts</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Your Survival Buffer</div><div class="kpi-val" style="color:#34d399;">+' + buffer + " pts</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Remaining / Chopped</div><div class="kpi-val" style="color:#38bdf8;">' + alive.length + ' <span class="kpi-sub">/ ' + chopped.length + " chopped</span></div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Your Remaining FAAB</div><div class="kpi-val" style="color:#f59e0b;">$' + (myTeam ? myTeam.faab : 0) + "</div></div>"
+          + "</div>"
+          + '<div class="two-col">'
+          + '<div class="card"><div class="card-header"><strong>CHOPBLOCK — 18-Team Guillotine Tracker (Wk ' + state.chop.week + ')</strong><span class="badge badge-rose">' + alive.length + ' Alive</span></div><div class="table-wrap"><table><thead><tr><th>Rk</th><th>Team</th><th class="text-right">FAAB</th><th class="text-right">Score / Status</th></tr></thead><tbody>' + rows + "</tbody></table></div></div>"
+          + '<div class="stack">'
+          + '<div class="card card-pad stack">'
+          + '<div style="font-weight:800;color:#fda4af;font-size:13px;">Top Chopped-Roster Waiver Targets</div>'
+          + '<div class="kpi-box"><div class="row-between"><strong>Ja\'Marr Chase (WR, CIN)</strong><span class="badge badge-rose">FRESH CHOP</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Safe</div><div class="mono">$221</div></div><div><div class="kpi-label">Winning</div><div class="mono" style="color:#34d399;font-weight:800;">$282</div></div><div><div class="kpi-label">Aggressive</div><div class="mono" style="color:#f59e0b;">$337</div></div></div></div>'
+          + '<div class="kpi-box"><div class="row-between"><strong>Brock Bowers (TE, LV)</strong><span class="badge badge-rose">FRESH CHOP</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Safe</div><div class="mono">$148</div></div><div><div class="kpi-label">Winning</div><div class="mono" style="color:#34d399;font-weight:800;">$193</div></div><div><div class="kpi-label">Aggressive</div><div class="mono" style="color:#f59e0b;">$241</div></div></div></div>'
+          + "</div>"
+          + '<div class="card card-pad stack">'
+          + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">Interactive FAAB Bid Simulator</div>'
+          + '<div class="row-between"><span class="kpi-label">Simulated Bid:</span><strong class="mono" style="font-size:18px;color:#34d399;">$' + simBid + "</strong></div>"
+          + '<input type="range" min="10" max="500" step="5" value="' + simBid + '" data-action="set-chop-bid" style="width:100%;" />'
+          + '<div class="row-between" style="font-size:12px;"><span style="color:#94a3b8;">Estimated Bid Win Probability:</span><strong class="mono" style="color:' + (winProb >= 70 ? "#34d399" : "#f59e0b") + ';">' + winProb + "%</strong></div>"
+          + "</div></div></div></div>";
+
+        document.getElementById("app-viewport").innerHTML = html;
+      }
+
+      /* =======================================================================
+         12. SLIDE-OVER: 2,000-TRIAL MONTE CARLO INSPECTOR DRAWER
+         ======================================================================= */
+      function openInspector(pid, forceSim) {
+        var p = state.radar.players.find(function (x) { return x.id === pid; });
+        if (!p) return;
+        state.inspectedId = pid;
+        var v = computeV31(p);
+        var mc = runMonteCarlo(p, forceSim);
+
+        var tagsHtml = v.tags.length
+          ? v.tags.map(function (t) { return '<span class="badge badge-amber">' + esc(t) + "</span>"; }).join(" ")
+          : '<span class="badge badge-slate">Base Model Only</span>';
+
+        var histHtml = mc.hist.map(function (b) {
+          return '<div class="hist-col" title="' + b.lbl + " pts: " + b.cnt + ' trials">'
+            + '<span class="hist-count">' + b.cnt + "</span>"
+            + '<div class="hist-bar" style="height:' + Math.max(4, b.pct) + '%;"></div>'
+            + '<span class="hist-lbl">' + b.lbl.split("-")[0] + "</span>"
+            + "</div>";
+        }).join("");
+
+        var html = '<div class="drawer-backdrop" data-action="close-inspector">'
+          + '<div class="drawer-panel" data-stop="true">'
+          + '<div class="card-header"><div><div class="mono" style="font-size:11px;color:#38bdf8;">' + p.pos + " • " + p.team + " " + p.opp + '</div><div style="font-size:18px;font-weight:900;color:#fff;">' + esc(p.name) + '</div></div><button type="button" class="btn btn-xs" data-action="close-inspector">✕</button></div>'
+          + '<div class="modal-body stack">'
+          + '<div class="kpi-box" style="border-color:rgba(245,158,11,0.45);"><div class="row-between"><div><div class="kpi-label" style="color:#fcd34d;">Breakout Radar V3.1 Index</div><div class="row" style="margin-top:6px;">' + tagsHtml + '</div></div><div class="mono" style="font-size:28px;font-weight:900;color:#34d399;">' + v.score.toFixed(1) + "</div></div></div>"
+          + '<div class="kpi-box stack" style="gap:10px;">'
+          + '<div class="row-between"><span style="font-size:12px;font-weight:800;color:#38bdf8;">2,000-Trial Monte Carlo (' + esc(state.scoring.shortName) + ')</span><button type="button" class="btn btn-xs btn-cyan-solid" data-action="rerun-sim" data-id="' + p.id + '">↻ Re-Run Sim</button></div>'
+          + '<div class="three-col" style="text-align:center;">'
+          + '<div class="kpi-box" style="padding:8px;"><div class="kpi-label">Floor (20%)</div><div class="mono" style="font-size:18px;font-weight:800;">' + mc.floor + "</div></div>"
+          + '<div class="kpi-box" style="padding:8px;border-color:rgba(56,189,248,0.5);"><div class="kpi-label" style="color:#38bdf8;">Mean</div><div class="mono" style="font-size:18px;font-weight:900;color:#fff;">' + mc.mean + "</div></div>"
+          + '<div class="kpi-box" style="padding:8px;border-color:rgba(52,211,153,0.45);"><div class="kpi-label" style="color:#34d399;">Ceiling (85%)</div><div class="mono" style="font-size:18px;font-weight:800;color:#34d399;">' + mc.ceil + "</div></div>"
+          + "</div>"
+          + '<div class="hist-wrap">' + histHtml + "</div>"
+          + "</div>"
+          + '<div class="kpi-box stack" style="gap:6px;font-size:12px;">'
+          + '<div class="kpi-label">Expected Points Breakdown</div>'
+          + '<div class="row-between"><span style="color:#94a3b8;">Base Yards / Rec / TDs</span><strong class="mono">' + mc.breakdown.basePts + " pts</strong></div>"
+          + '<div class="row-between"><span style="color:#94a3b8;">1st Down Bonuses</span><strong class="mono" style="color:#38bdf8;">+' + mc.breakdown.fdPts + " pts</strong></div>"
+          + '<div class="row-between"><span style="color:#94a3b8;">Super TEP Bonus</span><strong class="mono" style="color:#fcd34d;">+' + mc.breakdown.tepPts + " pts</strong></div>"
+          + '<div class="row-between"><span style="color:#94a3b8;">Big-Play (40+/50+) Bonuses</span><strong class="mono" style="color:#34d399;">+' + mc.breakdown.bigPts + " pts</strong></div>"
+          + '<div class="row-between"><span style="color:#94a3b8;">Yardage &amp; Volume Milestones</span><strong class="mono" style="color:#a78bfa;">+' + mc.breakdown.milePts + " pts</strong></div>"
+          + "</div></div></div></div>";
+
+        document.getElementById("inspector-mount").innerHTML = html;
+      }
+
+      function closeInspector() {
+        document.getElementById("inspector-mount").innerHTML = "";
+        state.inspectedId = null;
+      }
+
+      /* =======================================================================
+         13. MODALS: SCORING MATRIX, CONNECT LEAGUE, CSV IMPORT, 5-STEP TOUR
+         ======================================================================= */
+      function openScoringModal() {
+        var sc = state.scoring;
+        var presetBtns = Object.keys(SCORING_PRESETS).map(function (k) {
+          var pr = SCORING_PRESETS[k];
+          var activeCls = sc.id === pr.id ? "btn btn-sm btn-cyan" : "btn btn-sm";
+          return '<button type="button" class="' + activeCls + '" data-action="apply-preset" data-id="' + pr.id + '">' + esc(pr.name) + "</button>";
+        }).join("");
+
+        var fields = [
+          ["pass_yd", "Pass Yard"], ["pass_td", "Pass TD"], ["pass_fd", "Pass 1st Down"], ["int", "Interception"],
+          ["rush_yd", "Rush Yard"], ["rush_td", "Rush TD"], ["rush_fd", "Rush 1st Down"], ["rush_100", "100+ Rush Yds"],
+          ["rec", "Reception (PPR)"], ["rec_yd", "Rec Yard"], ["rec_td", "Rec TD"], ["rec_fd", "Rec 1st Down"],
+          ["te_rec_bonus", "TE Rec Bonus"], ["te_fd_bonus", "TE 1st Down Bonus"], ["rec_td_40", "40+ Rec TD Bonus"], ["pass_300", "300+ Pass Yds"]
+        ];
+        var inputsHtml = fields.map(function (pair) {
+          return '<div><label class="label">' + pair[1] + '</label><input type="number" step="0.01" class="input mono" data-action="edit-scoring" data-id="' + pair[0] + '" value="' + sc[pair[0]] + '" /></div>';
+        }).join("");
+
+        var html = '<div class="backdrop" data-action="close-scoring"><div class="modal-box" data-stop="true">'
+          + '<div class="card-header"><div><strong>Custom Scoring Matrix</strong><div class="brand-sub">Updates all 5 workspaces &amp; Monte Carlo sims immediately</div></div><button type="button" class="btn btn-xs" data-action="close-scoring">✕</button></div>'
+          + '<div class="modal-body stack">'
+          + '<div class="form-grid">' + presetBtns + "</div>"
+          + '<div class="form-grid">' + inputsHtml + "</div>"
+          + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);"><span style="font-size:11px;color:#94a3b8;">Saved automatically to browser localStorage.</span><button type="button" class="btn btn-cyan-solid btn-sm" data-action="close-scoring">Done</button></div>'
+          + "</div></div></div>";
+
+        document.getElementById("scoring-mount").innerHTML = html;
+      }
+
+      function closeScoringModal() { document.getElementById("scoring-mount").innerHTML = ""; }
+
+      function openConnectModal(tab) {
+        if (tab) state.connectTab = tab;
+        var ct = state.connectTab;
+        var tabs = [
+          ["sleeper", "Sleeper (Zero-Auth)"],
+          ["espn", "ESPN Fantasy"],
+          ["yahoo", "Yahoo / MFL / CSV"],
+          ["cloud", "Cloud & Privacy (Zero-PII)"]
+        ];
+        var tabBar = tabs.map(function (pair) {
+          var activeCls = ct === pair[0] ? (pair[0] === "espn" ? "btn btn-xs btn-rose" : "btn btn-xs btn-cyan") : "btn btn-xs";
+          return '<button type="button" class="' + activeCls + '" data-action="set-connect-tab" data-id="' + pair[0] + '">' + pair[1] + "</button>";
+        }).join("");
+
+        var bodyHtml = "";
+        if (ct === "sleeper") {
+          var lgList = state.sleeperLeagues.length
+            ? state.sleeperLeagues.map(function (lg) {
+                return '<div class="kpi-box row-between"><div><strong style="color:#fff;">' + esc(lg.name) + '</strong><div class="mono" style="font-size:10px;color:#94a3b8;">' + lg.total_rosters + " Teams • ID " + lg.league_id + '</div></div><button type="button" class="btn btn-xs btn-cyan-solid" data-action="sync-sleeper-league" data-id="' + lg.league_id + '">Sync League</button></div>';
+              }).join("")
+            : '<div class="kpi-box" style="text-align:center;font-size:12px;color:#94a3b8;">Enter any Sleeper username to auto-import scoring_settings, rosters, actuals &amp; Chop/Draft state.</div>';
+
+          bodyHtml = '<div class="stack">'
+            + '<div class="form-grid">'
+            + '<div><label class="label">Sleeper Username (Zero Password)</label><input id="inp-sleeper-user" type="text" class="input" placeholder="Enter Sleeper username" /></div>'
+            + '<div><label class="label">Season</label><select id="inp-sleeper-season" class="select"><option value="2026" selected>2026</option><option value="2025">2025</option></select></div>'
+            + "</div>"
+            + '<button type="button" class="btn btn-cyan-solid" data-action="lookup-sleeper">Find Sleeper Leagues</button>'
+            + '<div class="stack" style="gap:8px;">' + lgList + "</div>"
+            + "</div>";
+        } else if (ct === "espn") {
+          var teamBtns = state.espnTeams.length
+            ? '<div class="stack" style="gap:6px;"><div style="font-size:12px;font-weight:700;color:#34d399;">Select Your ESPN Team:</div><div class="form-grid">'
+              + state.espnTeams.map(function (t) {
+                  return '<button type="button" class="btn btn-sm" data-action="pick-espn-team" data-id="' + t.id + '">' + esc(t.name || ("Team #" + t.id)) + "</button>";
+                }).join("") + "</div></div>"
+            : "";
+
+          bodyHtml = '<div class="stack">'
+            + '<div class="kpi-box row-between"><div><strong style="color:#fda4af;">ESPN Fantasy Public &amp; Private Sync</strong><div style="font-size:11px;color:#94a3b8;">Uses /api/espn proxy (or public v3 fallback). Cookies stay in browser only.</div></div><button type="button" class="btn btn-xs btn-rose" data-action="demo-espn">Load Demo ESPN League</button></div>'
+            + '<div class="form-grid">'
+            + '<div><label class="label">ESPN League ID</label><input id="inp-espn-id" type="text" class="input mono" placeholder="e.g. 84920144" /></div>'
+            + '<div><label class="label">Season</label><input id="inp-espn-season" type="number" class="input mono" value="2026" /></div>'
+            + '<div><label class="label">espn_s2 (Private Only)</label><input id="inp-espn-s2" type="password" class="input mono" placeholder="Optional" /></div>'
+            + '<div><label class="label">SWID (Private Only)</label><input id="inp-espn-swid" type="text" class="input mono" placeholder="{XXXXXXXX-...}" /></div>'
+            + "</div>"
+            + '<button type="button" class="btn btn-rose" data-action="sync-espn">Sync ESPN League</button>'
+            + teamBtns
+            + "</div>";
+        } else if (ct === "yahoo") {
+          bodyHtml = '<div class="stack">'
+            + '<label class="label">Paste Roster Player Names (One per line or comma-separated)</label>'
+            + '<textarea id="inp-yahoo-paste" rows="5" class="textarea mono" placeholder="Joe Burrow&#10;Jahmyr Gibbs&#10;George Pickens&#10;Brock Bowers&#10;Isaiah Likely"></textarea>'
+            + '<button type="button" class="btn btn-cyan-solid" data-action="import-yahoo">Map Roster to ★ MY ROSTER</button>'
+            + "</div>";
+        } else {
+          var sample = buildStrictTelemetryPayload();
+          var previewObj = {
+            schema_version: sample.schema_version,
+            week: sample.week,
+            engine_version: sample.engine_version,
+            scoring_preset: sample.scoring_preset,
+            players: sample.players.slice(0, 3)
+          };
+          bodyHtml = '<div class="stack">'
+            + '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong style="color:#6ee7b7;">🛡 Strict Zero-PII • Player-Stats-Only Telemetry</strong><button type="button" class="btn btn-xs ' + (state.telemetryOptIn ? "btn-emerald" : "") + '" data-action="toggle-telemetry">' + (state.telemetryOptIn ? "ON (Opted In)" : "OFF") + '</button></div><p style="font-size:11px;color:#cbd5e1;margin-top:6px;">Only anonymous NFL player stat records (projections vs. actuals) are sent to <code>/api/telemetry</code>. ZERO emails, ZERO usernames, ZERO league IDs, ZERO cookies.</p></div>'
+            + '<div class="row-between"><span class="kpi-label">Exact JSON Payload Inspector (Read-Only)</span><button type="button" class="btn btn-xs btn-cyan-solid" data-action="submit-telemetry">Submit Stats Now</button></div>'
+            + '<div class="code-pre">' + esc(JSON.stringify(previewObj, null, 2)) + "</div>"
+            + "</div>";
+        }
+
+        var html = '<div class="backdrop" data-action="close-connect"><div class="modal-box" data-stop="true">'
+          + '<div class="card-header"><div><strong>Connect Fantasy League &amp; Zero-PII Cloud</strong><div class="brand-sub">Sleeper • ESPN Fantasy • Yahoo / CSV • Player-Stats-Only Telemetry</div></div><button type="button" class="btn btn-xs" data-action="close-connect">✕</button></div>'
+          + '<div class="card-header" style="background:var(--bg-card);"><div class="row">' + tabBar + '</div><button type="button" class="btn btn-xs" data-action="reset-demo">Guest Demo</button></div>'
+          + '<div class="modal-body">' + bodyHtml + "</div>"
+          + "</div></div>";
+
+        document.getElementById("connect-mount").innerHTML = html;
+      }
+
+      function closeConnectModal() { document.getElementById("connect-mount").innerHTML = ""; }
+
+      function openCsvModal() {
+        var html = '<div class="backdrop" data-action="close-csv"><div class="modal-box" data-stop="true">'
+          + '<div class="card-header"><strong>Import Custom Players CSV</strong><button type="button" class="btn btn-xs" data-action="close-csv">✕</button></div>'
+          + '<div class="modal-body stack">'
+          + '<label class="label">Format: Name, Pos, Team, Opp, WOPR, TPRR</label>'
+          + '<textarea id="inp-csv-text" rows="5" class="textarea mono" placeholder="Player Name, WR, KC, vs LV, 0.62, 27.5"></textarea>'
+          + '<button type="button" class="btn btn-cyan-solid" data-action="import-csv-submit">Import into Breakout Radar</button>'
+          + "</div></div></div>";
+        document.getElementById("csv-mount").innerHTML = html;
+      }
+      function closeCsvModal() { document.getElementById("csv-mount").innerHTML = ""; }
+
+      /* =======================================================================
+         14. 5-STEP INTERACTIVE FIRST-TIME USER WALKTHROUGH
+         ======================================================================= */
+      var TOUR_STEPS = [
+        { tab: "breakout", title: "1. Welcome & Zero-PII Promise", text: "GridironOS V6.1 combines Breakout Radar V3.1, a 2,000-Trial Monte Carlo Lineup Optimizer, Redraft & Dynasty Draft Rooms, and a Chop War Room. No signup, no email, and zero personal data is ever collected—only anonymous NFL player stats." },
+        { tab: "breakout", title: "2. Reading Breakout Radar V3.1", text: "The 0-99 V3.1 Score is a breakout likelihood index (78+ SMASH, 68-77 FLAG, <68 NO FLAG). Alongside it, Floor / Mean / Ceil shows projected fantasy points under your league's exact scoring rules, plus WOPR, TPRR, and FPOE buy-low signals." },
+        { tab: "breakout", title: "3. Hard-Baked V3.1 Engine & Location Filters", text: "All 6 V3.1 breakout signals (Role Takeover 70/30, TPRR Surge, Bounce-Back Guard, Cross-Position Vacancy, WR Gadget Rush, and Elite Rush/Slot Immunity) are permanently hard-baked. Use the Location pills (My Roster, Free Agents, Mine + FA) to hide rival-owned players and spot waiver gems." },
+        { tab: "breakout", title: "4. Custom Scoring Matrix & Monte Carlo Inspector", text: "Click Scoring in the top header to switch presets (Full PPR, Half PPR, Super TEP + Big Play, Dynasty SFLEX) or edit individual rules. Click any player row to open the 2,000-Trial Monte Carlo histogram and expected points breakdown." },
+        { tab: "roster", title: "5. Connect Sleeper, ESPN, or Yahoo", text: "Click Connect League to sync your live Sleeper or ESPN rosters, auto-import scoring rules, and populate My Lineup, Redraft/Dynasty Draft Rooms, and the Chop War Room automatically." }
+      ];
+
+      function renderTour(stepIdx) {
+        state.tourStep = stepIdx;
+        var step = TOUR_STEPS[stepIdx];
+        if (step && state.activeTab !== step.tab) {
+          state.activeTab = step.tab;
+          renderAll();
+        }
+        var dots = TOUR_STEPS.map(function (_, i) {
+          return '<span class="' + (i === stepIdx ? "tour-dot active" : "tour-dot") + '"></span>';
+        }).join("");
+        var isLast = stepIdx === TOUR_STEPS.length - 1;
+
+        var html = '<div class="backdrop">'
+          + '<div class="modal-box" style="max-width:520px;border-color:rgba(56,189,248,0.55);">'
+          + '<div class="card-header"><div class="row"><span class="badge badge-cyan">STEP ' + (stepIdx + 1) + " OF " + TOUR_STEPS.length + '</span><strong>Quick Tour</strong></div><button type="button" class="btn btn-xs" data-action="finish-tour">Skip ✕</button></div>'
+          + '<div class="modal-body stack">'
+          + '<h3 style="font-size:16px;font-weight:900;color:#fff;">' + esc(step.title) + "</h3>"
+          + '<p style="font-size:13px;color:#cbd5e1;line-height:1.55;">' + esc(step.text) + "</p>"
+          + "</div>"
+          + '<div class="card-header">'
+          + '<div class="tour-dots">' + dots + "</div>"
+          + '<div class="row">'
+          + '<button type="button" class="btn btn-xs" data-action="tour-prev" ' + (stepIdx === 0 ? "disabled" : "") + ">← Back</button>"
+          + (isLast
+              ? '<button type="button" class="btn btn-xs btn-emerald-solid" data-action="finish-tour">Finish Tour ✓</button>'
+              : '<button type="button" class="btn btn-xs btn-cyan-solid" data-action="tour-next">Next →</button>')
+          + "</div></div></div></div>";
+
+        document.getElementById("tour-mount").innerHTML = html;
+      }
+
+      function finishTour() {
+        document.getElementById("tour-mount").innerHTML = "";
+        saveLS(KEY_TOUR, "1");
+        state.activeTab = "breakout";
+        renderAll();
+      }
+
+      /* =======================================================================
+         15. ASYNC INTEGRATIONS (CLOUD FEED, SLEEPER, ESPN, TELEMETRY)
+         ======================================================================= */
+      function loadAllSavedLeagues() {
+        var list = loadLS(KEY_LEAGUES, null);
+        if (Array.isArray(list) && list.length > 0) return list;
+        // Migrate legacy single saved league automatically
+        var legacy = loadLS(KEY_LEAGUE, null);
+        if (legacy && legacy.isLive) {
+          var uid = legacy.sleeperLeagueId ? ("sleeper_" + legacy.sleeperLeagueId) : ((legacy.platform || "custom") + "_" + normName(legacy.leagueName || "league"));
+          var migrated = Object.assign({ uid: uid, scoring: state.scoring, manualLocs: loadLS(KEY_LOCS, {}) }, legacy);
+          saveLS(KEY_LEAGUES, [migrated]);
+          saveLS(KEY_ACTIVE_LEAGUE, uid);
+          return [migrated];
+        }
+        return [];
+      }
+
+      function getActiveLeagueObj() {
+        if (!state.activeLeagueUid) return null;
+        return state.savedLeagues.find(function (l) { return l.uid === state.activeLeagueUid; }) || null;
+      }
+
+      function renderLeagueTabs() {
+        var bar = document.getElementById("league-tabs-bar");
+        if (!bar) return;
+        if (!state.savedLeagues || state.savedLeagues.length === 0) {
+          bar.classList.add("hidden");
+          bar.innerHTML = "";
+          return;
+        }
+        bar.classList.remove("hidden");
+        var tabsHtml = state.savedLeagues.map(function (lg) {
+          var isAct = lg.uid === state.activeLeagueUid;
+          var platBadge = lg.platform === "sleeper" ? "SLEEPER" : lg.platform === "espn" ? "ESPN" : "CUSTOM";
+          return '<div class="' + (isAct ? "league-tab active" : "league-tab") + '" data-action="switch-league" data-id="' + esc(lg.uid) + '">'
+            + '<span class="dot ' + (isAct ? "dot-emerald" : "dot-amber") + '"></span>'
+            + '<span>' + esc(lg.leagueName) + '</span>'
+            + '<span style="font-size:9px;opacity:0.7;font-family:var(--font-mono);">' + platBadge + '</span>'
+            + '<button type="button" class="league-tab-close" title="Remove league" data-action="remove-league" data-id="' + esc(lg.uid) + '">×</button>'
+            + "</div>";
+        }).join("");
+
+        bar.innerHTML = '<span class="kpi-label" style="margin-right:4px;white-space:nowrap;">Leagues:</span>'
+          + tabsHtml
+          + '<button type="button" class="btn btn-xs btn-cyan" data-action="open-connect" data-tab="sleeper">+ Add League</button>';
+      }
+
+      function persistLeagueState(extra) {
+        var locByName = {};
+        state.radar.players.forEach(function (p) {
+          if (p.loc === "MINE" || p.loc === "OTHER") {
+            locByName[normName(p.name)] = p.loc;
+          }
+        });
+        var uid = (extra && extra.uid)
+          || (extra && extra.sleeperLeagueId ? "sleeper_" + extra.sleeperLeagueId : null)
+          || ((state.platform || "custom") + "_" + normName(state.leagueName || "league"));
+
+        var existingIdx = state.savedLeagues.findIndex(function (l) { return l.uid === uid; });
+        var prev = existingIdx >= 0 ? state.savedLeagues[existingIdx] : {};
+
+        var entry = {
+          uid: uid,
+          leagueName: state.leagueName,
+          platform: state.platform,
+          connLabel: state.connLabel,
+          isLive: true,
+          sleeperUserId: state.sleeperUserId || prev.sleeperUserId || null,
+          sleeperLeagueId: (extra && extra.sleeperLeagueId !== undefined) ? extra.sleeperLeagueId : (prev.sleeperLeagueId || null),
+          scoring: JSON.parse(JSON.stringify(state.scoring)),
+          chopTeams: state.chop.teams,
+          locByName: locByName,
+          manualLocs: prev.manualLocs || {}
+        };
+
+        if (existingIdx >= 0) state.savedLeagues[existingIdx] = entry;
+        else state.savedLeagues.push(entry);
+
+        state.activeLeagueUid = uid;
+        saveLS(KEY_LEAGUES, state.savedLeagues);
+        saveLS(KEY_ACTIVE_LEAGUE, uid);
+        saveLS(KEY_LEAGUE, entry);
+      }
+
+      function applySavedLocations() {
+        var active = getActiveLeagueObj();
+        var manualLocs = (active && active.manualLocs) ? active.manualLocs : loadLS(KEY_LOCS, {});
+        if (active && active.locByName) {
+          state.radar.players.forEach(function (p) {
+            var nm = normName(p.name);
+            p.loc = active.locByName[nm] || "FA";
+          });
+        }
+        state.radar.players.forEach(function (p) {
+          if (manualLocs[p.id]) p.loc = manualLocs[p.id];
+        });
+      }
+
+      function activateLeague(uid, skipToast) {
+        var lg = state.savedLeagues.find(function (l) { return l.uid === uid; });
+        if (!lg) return null;
+        state.activeLeagueUid = lg.uid;
+        state.leagueName = lg.leagueName || "Saved League";
+        state.platform = lg.platform || "custom";
+        state.connLabel = lg.connLabel || state.leagueName;
+        state.isLive = true;
+        if (lg.sleeperUserId) state.sleeperUserId = lg.sleeperUserId;
+        if (lg.scoring) {
+          state.scoring = JSON.parse(JSON.stringify(lg.scoring));
+          state.mcCache = {};
+          saveLS(KEY_SCORING, state.scoring);
+        }
+        if (Array.isArray(lg.chopTeams) && lg.chopTeams.length > 0) {
+          state.chop.teams = lg.chopTeams;
+        }
+        saveLS(KEY_ACTIVE_LEAGUE, lg.uid);
+        applySavedLocations();
+        renderAll();
+        if (!skipToast) showToast("Switched to " + state.leagueName, "success");
+        return lg;
+      }
+
+      function removeSavedLeague(uid) {
+        state.savedLeagues = state.savedLeagues.filter(function (l) { return l.uid !== uid; });
+        saveLS(KEY_LEAGUES, state.savedLeagues);
+        if (state.activeLeagueUid === uid) {
+          if (state.savedLeagues.length > 0) {
+            activateLeague(state.savedLeagues[0].uid, false);
+          } else {
+            state.activeLeagueUid = null;
+            try { localStorage.removeItem(KEY_ACTIVE_LEAGUE); localStorage.removeItem(KEY_LEAGUE); } catch (e) {}
+            state.leagueName = "Guest Demo League";
+            state.platform = "demo";
+            state.isLive = false;
+            state.connLabel = "Connect League";
+            initDemoChop();
+            renderAll();
+            showToast("Removed league & returned to Guest Demo");
+          }
+        } else {
+          renderLeagueTabs();
+          showToast("Removed league tab");
+        }
+      }
+
+      function restoreSavedLeague() {
+        state.savedLeagues = loadAllSavedLeagues();
+        if (state.savedLeagues.length === 0) return null;
+        var activeUid = loadLS(KEY_ACTIVE_LEAGUE, state.savedLeagues[0].uid);
+        var found = state.savedLeagues.find(function (l) { return l.uid === activeUid; }) || state.savedLeagues[0];
+        return activateLeague(found.uid, true);
+      }
+
+      async function loadCloudFeed() {
+        try {
+          var res = await fetch("./data/weekly_radar.json", { cache: "no-store" });
+          if (!res.ok) return;
+          var json = await res.json();
+          if (json && Array.isArray(json.players) && json.players.length > 0) {
+            state.radar.players = json.players;
+            applySavedLocations();
+            state.cloudFeed = { isLive: true, week: json.week || 16, label: "CLOUD FEED LIVE • WK " + (json.week || 16) };
+            state.mcCache = {};
+            renderAll();
+            showToast("Loaded Cloud Feed (Week " + (json.week || 16) + ")", "success");
+          }
+        } catch (e) {}
+      }
+
+      async function fetchLiveThuFriActuals() {
+        var thuPlayers = state.radar.players.filter(function (p) { return p.slate === "thufri"; });
+        if (thuPlayers.length === 0) return;
+        var alreadyHas = thuPlayers.some(function (p) { return p.actualThuFri !== undefined && p.actualThuFri !== null; });
+        if (alreadyHas) return;
+        var season = 2026;
+        var wk = state.cloudFeed.week || 16;
+        try {
+          showToast("Fetching live Week " + wk + " Thu/Fri box scores from Sleeper...");
+          var res = await fetch(SLEEPER_BASE + "/stats/nfl/regular/" + season + "/" + wk);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var stats = await res.json();
+          if (!stats || typeof stats !== "object") return;
+          var filled = 0;
+          var sc = state.scoring;
+          thuPlayers.forEach(function (p) {
+            if (!p.sleeper_id) return;
+            var st = stats[String(p.sleeper_id)];
+            if (!st) return;
+            // Compute using active scoring matrix if raw stat keys exist, else fallback to Sleeper pts_ppr
+            var pts = null;
+            if (st.pass_yd || st.rush_yd || st.rec || st.rec_yd || st.pass_td || st.rush_td || st.rec_td) {
+              var rawActual = {
+                py: Number(st.pass_yd || 0), ptd: Number(st.pass_td || 0), pc: Number(st.pass_cmp || 0),
+                pfd: Number(st.pass_fd || 0), pi: Number(st.pass_int || 0), p40: Number(st.pass_40p || 0),
+                ry: Number(st.rush_yd || 0), rtd: Number(st.rush_td || 0), ra: Number(st.rush_att || 0),
+                rfd: Number(st.rush_fd || 0), r40: Number(st.rush_40p || 0),
+                re: Number(st.rec || 0), rcy: Number(st.rec_yd || 0), rct: Number(st.rec_td || 0),
+                rcfd: Number(st.rec_fd || 0), c40: Number(st.rec_40p || 0),
+                fm: Number(st.fum_lost || 0)
+              };
+              pts = Number(scoreRawLine(rawActual, p.pos, sc).toFixed(1));
+            } else if (st.pts_ppr !== undefined) {
+              pts = Number(Number(st.pts_ppr).toFixed(1));
+            }
+            if (pts !== null) {
+              p.actualThuFri = pts;
+              filled++;
+            }
+          });
+          if (filled > 0) {
+            renderBreakoutTab();
+            showToast("Loaded " + filled + " live Thu/Fri actuals!", "success");
+          } else {
+            showToast("No Week " + wk + " Thu/Fri stats published on Sleeper yet.");
+          }
+        } catch (e) {
+          showToast("Could not fetch live Thu/Fri stats: " + e.message);
+        }
+      }
+
+      async function lookupSleeperUser() {
+        var inp = document.getElementById("inp-sleeper-user");
+        var seasonEl = document.getElementById("inp-sleeper-season");
+        var handle = inp ? inp.value.trim() : "";
+        var season = seasonEl ? seasonEl.value : "2026";
+        if (!handle) { showToast("Enter a Sleeper username first."); return; }
+        try {
+          var uRes = await fetch(SLEEPER_BASE + "/user/" + encodeURIComponent(handle));
+          var user = await uRes.json();
+          if (!user || !user.user_id) { showToast("Sleeper username not found."); return; }
+          state.sleeperUserId = user.user_id;
+          var lRes = await fetch(SLEEPER_BASE + "/user/" + user.user_id + "/leagues/nfl/" + season);
+          state.sleeperLeagues = (await lRes.json()) || [];
+          openConnectModal("sleeper");
+          showToast("Found " + state.sleeperLeagues.length + " Sleeper leagues!", "success");
+        } catch (e) {
+          showToast("Sleeper lookup failed: " + e.message);
+        }
+      }
+
+      async function syncSleeperLeague(leagueId) {
+        try {
+          var results = await Promise.all([
+            fetch(SLEEPER_BASE + "/league/" + leagueId).then(function (r) { return r.json(); }),
+            fetch(SLEEPER_BASE + "/league/" + leagueId + "/users").then(function (r) { return r.json(); }),
+            fetch(SLEEPER_BASE + "/league/" + leagueId + "/rosters").then(function (r) { return r.json(); })
+          ]);
+          var lg = results[0];
+          var users = results[1] || [];
+          var rosters = results[2] || [];
+          if (lg && lg.scoring_settings) {
+            var ss = lg.scoring_settings;
+            state.scoring = JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr));
+            state.scoring.id = "sleeper_auto";
+            state.scoring.name = lg.name + " (Sleeper)";
+            state.scoring.shortName = "Sleeper Auto";
+            state.scoring.pass_td = Number(ss.pass_td !== undefined ? ss.pass_td : 4);
+            state.scoring.rec = Number(ss.rec !== undefined ? ss.rec : 1);
+            state.scoring.te_rec_bonus = Number(ss.bonus_rec_te || 0);
+            state.scoring.pass_fd = Number(ss.pass_fd || 0);
+            state.scoring.rush_fd = Number(ss.rush_fd || 0);
+            state.scoring.rec_fd = Number(ss.rec_fd || 0);
+            state.mcCache = {};
+            saveLS(KEY_SCORING, state.scoring);
+          }
+          var uMap = {};
+          users.forEach(function (u) { uMap[u.user_id] = u; });
+          var budget = Number((lg && lg.settings && lg.settings.waiver_budget) || 1000);
+          state.chop.teams = rosters.map(function (r) {
+            var u = uMap[r.owner_id];
+            return {
+              id: r.roster_id,
+              name: (u && u.metadata && u.metadata.team_name) || (u && u.display_name) || ("Team #" + r.roster_id),
+              score: Number((r.settings && r.settings.fpts) || 110),
+              faab: Math.max(0, budget - Number((r.settings && r.settings.waiver_budget_used) || 0)),
+              alive: Array.isArray(r.players) && r.players.length > 0
+            };
+          });
+          var ownedBySid = {};
+          rosters.forEach(function (r) {
+            var isMine = state.sleeperUserId && String(r.owner_id) === String(state.sleeperUserId);
+            (r.players || []).forEach(function (sid) {
+              ownedBySid[String(sid)] = isMine ? "MINE" : "OTHER";
+            });
+          });
+          state.radar.players.forEach(function (p) {
+            if (p.sleeper_id) {
+              p.loc = ownedBySid[String(p.sleeper_id)] || "FA";
+            }
+          });
+          state.leagueName = (lg && lg.name) || "Sleeper League";
+          state.platform = "sleeper";
+          state.isLive = true;
+          state.connLabel = state.leagueName;
+          persistLeagueState({ sleeperLeagueId: leagueId });
+          closeConnectModal();
+          renderAll();
+          showToast("Synced & saved Sleeper League: " + state.leagueName, "success");
+        } catch (e) {
+          showToast("Sleeper sync failed: " + e.message);
+        }
+      }
+
+      async function syncEspnLeague() {
+        var idEl = document.getElementById("inp-espn-id");
+        var sEl = document.getElementById("inp-espn-season");
+        var s2El = document.getElementById("inp-espn-s2");
+        var swEl = document.getElementById("inp-espn-swid");
+        var leagueId = idEl ? idEl.value.trim() : "";
+        var season = sEl ? Number(sEl.value || 2026) : 2026;
+        if (!leagueId) { showToast("Enter an ESPN League ID or click Load Demo ESPN League."); return; }
+        try {
+          var data = null;
+          var proxyRes = await fetch("/api/espn", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ leagueId: leagueId, season: season, espn_s2: s2El ? s2El.value.trim() : "", swid: swEl ? swEl.value.trim() : "" })
+          }).catch(function () { return null; });
+          if (proxyRes && proxyRes.ok) {
+            data = await proxyRes.json();
+          } else {
+            var pubRes = await fetch("https://lm-api-reads.fantasy.espn.com/apis/v3/games/ffl/seasons/" + season + "/segments/0/leagues/" + leagueId + "?view=mSettings&view=mTeam&view=mRoster");
+            if (!pubRes.ok) throw new Error("Private ESPN leagues require /api/espn proxy on Cloudflare Pages.");
+            data = await pubRes.json();
+          }
+          state.espnTeams = (data && data.teams) || [];
+          state.espnLeagueName = (data && data.settings && data.settings.name) || ("ESPN League " + leagueId);
+          openConnectModal("espn");
+          showToast("Fetched " + state.espnTeams.length + " ESPN teams — select yours!", "success");
+        } catch (e) {
+          showToast(e.message);
+        }
+      }
+
+      function pickEspnTeam(teamId) {
+        var owned = {};
+        state.espnTeams.forEach(function (t) {
+          var entries = (t.roster && t.roster.entries) || [];
+          entries.forEach(function (en) {
+            var nm = en.playerPoolEntry && en.playerPoolEntry.player && en.playerPoolEntry.player.fullName;
+            if (nm) owned[normName(nm)] = String(t.id) === String(teamId) ? "MINE" : "OTHER";
+          });
+        });
+        state.radar.players.forEach(function (p) {
+          p.loc = owned[normName(p.name)] || "FA";
+        });
+        state.leagueName = state.espnLeagueName || "ESPN League";
+        state.platform = "espn";
+        state.isLive = true;
+        state.connLabel = state.leagueName;
+        persistLeagueState({ sleeperLeagueId: null });
+        closeConnectModal();
+        renderAll();
+        showToast("ESPN League Synced & Saved: " + state.leagueName, "success");
+      }
+
+      async function submitTelemetry() {
+        if (!state.telemetryOptIn) { showToast("Telemetry is OFF. Enable it first."); return; }
+        var payload = buildStrictTelemetryPayload();
+        try {
+          var res = await fetch("/api/telemetry", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          if (res.ok) showToast("Submitted " + payload.players.length + " Zero-PII player-stat records!", "success");
+          else showToast("Verified " + payload.players.length + " Zero-PII records locally (deploy /api/telemetry to persist).");
+        } catch (e) {
+          showToast("Verified " + payload.players.length + " Zero-PII records locally (offline mode).");
+        }
+      }
+
+      function exportPredictionsCsv() {
+        var lines = ["Player,Pos,Team,Opp,V31_Score,Floor,Mean,Ceiling,Actual_Wk16"];
+        state.radar.players.forEach(function (p) {
+          var v = computeV31(p);
+          var mc = runMonteCarlo(p);
+          var act = state.actuals[p.id] !== undefined ? state.actuals[p.id] : "";
+          lines.push('"' + p.name + '",' + p.pos + "," + p.team + ',"' + p.opp + '",' + v.score + "," + mc.floor + "," + mc.mean + "," + mc.ceil + "," + act);
+        });
+        var blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "gridironos_v6_locked_predictions.csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        showToast("Exported Locked Predictions CSV!", "success");
+      }
+
+      function shareAppUrl() {
+        var base = window.location.href.split("?")[0];
+        var url = base + "?scoring=" + encodeURIComponent(state.scoring.id || "full_ppr");
+        var ta = document.createElement("textarea");
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Copied shareable link (Zero PII / Zero credentials)!", "success");
+      }
+
+      /* =======================================================================
+         16. DELEGATED EVENT LISTENERS (ZERO INLINE HANDLERS)
+         ======================================================================= */
+      document.addEventListener("click", function (e) {
+        var stopEl = e.target.closest("[data-stop]");
+        var actionEl = e.target.closest("[data-action]");
+        if (!actionEl) return;
+
+        var action = actionEl.getAttribute("data-action");
+        var id = actionEl.getAttribute("data-id");
+        var tab = actionEl.getAttribute("data-tab");
+        var mode = actionEl.getAttribute("data-mode");
+        var by = actionEl.getAttribute("data-by");
+
+        if ((action === "close-inspector" || action === "close-scoring" || action === "close-connect" || action === "close-csv") && stopEl && actionEl.contains(stopEl) && actionEl !== e.target && !e.target.closest("button[data-action]")) {
+          return;
+        }
+
+        if (action === "switch-tab") { state.activeTab = tab; renderAll(); }
+        else if (action === "start-tour") { renderTour(0); }
+        else if (action === "tour-next") { renderTour(Math.min(TOUR_STEPS.length - 1, state.tourStep + 1)); }
+        else if (action === "tour-prev") { renderTour(Math.max(0, state.tourStep - 1)); }
+        else if (action === "finish-tour") { finishTour(); }
+        else if (action === "open-scoring") { openScoringModal(); }
+        else if (action === "close-scoring") { closeScoringModal(); }
+        else if (action === "apply-preset") {
+          if (SCORING_PRESETS[id]) {
+            state.scoring = JSON.parse(JSON.stringify(SCORING_PRESETS[id]));
+            state.mcCache = {};
+            saveLS(KEY_SCORING, state.scoring);
+            var actLgP = getActiveLeagueObj();
+            if (actLgP) { actLgP.scoring = JSON.parse(JSON.stringify(state.scoring)); saveLS(KEY_LEAGUES, state.savedLeagues); }
+            openScoringModal();
+            renderAll();
+            showToast("Applied preset: " + state.scoring.name, "success");
+          }
+        }
+        else if (action === "open-connect") { openConnectModal(tab || "sleeper"); }
+        else if (action === "close-connect") { closeConnectModal(); }
+        else if (action === "set-connect-tab") { openConnectModal(id); }
+        else if (action === "lookup-sleeper") { lookupSleeperUser(); }
+        else if (action === "sync-sleeper-league") { syncSleeperLeague(id); }
+        else if (action === "sync-espn") { syncEspnLeague(); }
+        else if (action === "pick-espn-team") { pickEspnTeam(id); }
+        else if (action === "demo-espn") {
+          state.espnLeagueName = "Demo ESPN 10-Team PPR";
+          state.espnTeams = [{ id: 1, name: "Demo ESPN Squad", roster: { entries: ["Joe Burrow", "Jahmyr Gibbs", "George Pickens", "Brock Bowers", "Isaiah Likely"].map(function (n) { return { playerPoolEntry: { player: { fullName: n } } }; }) } }];
+          pickEspnTeam(1);
+        }
+        else if (action === "import-yahoo") {
+          var txt = (document.getElementById("inp-yahoo-paste") || {}).value || "";
+          var names = txt.split(/[\n,]+/).map(function (s) { return normName(s.trim()); }).filter(Boolean);
+          var hits = 0;
+          state.radar.players.forEach(function (p) {
+            if (names.indexOf(normName(p.name)) !== -1) { p.loc = "MINE"; hits++; }
+          });
+          state.leagueName = "Custom Imported Roster";
+          state.platform = "custom";
+          state.isLive = true;
+          state.connLabel = "Custom (" + hits + " Matched)";
+          persistLeagueState({ sleeperLeagueId: null });
+          closeConnectModal();
+          renderAll();
+          showToast("Matched & saved " + hits + " players to ★ MY ROSTER!", "success");
+        }
+        else if (action === "toggle-telemetry") {
+          state.telemetryOptIn = !state.telemetryOptIn;
+          saveLS(KEY_TELEMETRY, state.telemetryOptIn);
+          openConnectModal("cloud");
+        }
+        else if (action === "submit-telemetry") { submitTelemetry(); }
+        else if (action === "switch-league") {
+          if (e.target.closest("[data-action='remove-league']")) return;
+          activateLeague(id, false);
+        }
+        else if (action === "remove-league") {
+          e.stopPropagation();
+          removeSavedLeague(id);
+        }
+        else if (action === "reset-demo") {
+          try {
+            localStorage.removeItem(KEY_LEAGUE);
+            localStorage.removeItem(KEY_LEAGUES);
+            localStorage.removeItem(KEY_ACTIVE_LEAGUE);
+            localStorage.removeItem(KEY_LOCS);
+          } catch (e) {}
+          state.savedLeagues = [];
+          state.activeLeagueUid = null;
+          state.leagueName = "Guest Demo League";
+          state.platform = "demo";
+          state.isLive = false;
+          state.connLabel = "Connect League";
+          state.radar.players = JSON.parse(JSON.stringify(INITIAL_RADAR_PLAYERS));
+          initDemoChop();
+          closeConnectModal();
+          renderAll();
+          showToast("Cleared all saved leagues & restored Guest Demo");
+        }
+        else if (action === "share-app") { shareAppUrl(); }
+        else if (action === "set-loc-filter") { state.radar.locFilter = id; renderBreakoutTab(); }
+        else if (action === "set-pos-filter") { state.radar.posFilter = id; renderBreakoutTab(); }
+        else if (action === "set-slate-filter") { state.radar.slateFilter = id; renderBreakoutTab(); }
+        else if (action === "toggle-sort-dir") { state.radar.sortDir = state.radar.sortDir === "asc" ? "desc" : "asc"; renderBreakoutTab(); }
+        else if (action === "toggle-thufri-actuals") { state.radar.showThuFriActuals = !state.radar.showThuFriActuals; renderBreakoutTab(); if (state.radar.showThuFriActuals) fetchLiveThuFriActuals(); }
+        else if (action === "cycle-loc") {
+          e.stopPropagation();
+          var pl = state.radar.players.find(function (x) { return x.id === id; });
+          if (pl) {
+            pl.loc = pl.loc === "MINE" ? "FA" : pl.loc === "FA" ? "OTHER" : "MINE";
+            var actLgC = getActiveLeagueObj();
+            if (actLgC) {
+              actLgC.manualLocs = actLgC.manualLocs || {};
+              actLgC.manualLocs[pl.id] = pl.loc;
+              saveLS(KEY_LEAGUES, state.savedLeagues);
+            } else {
+              var map = loadLS(KEY_LOCS, {});
+              map[pl.id] = pl.loc;
+              saveLS(KEY_LOCS, map);
+            }
+            renderBreakoutTab();
+          }
+        }
+        else if (action === "inspect-player") {
+          if (e.target.tagName === "INPUT" || e.target.closest("button")) return;
+          openInspector(id, false);
+        }
+        else if (action === "close-inspector") { closeInspector(); }
+        else if (action === "rerun-sim") { openInspector(id, true); }
+        else if (action === "open-csv") { openCsvModal(); }
+        else if (action === "close-csv") { closeCsvModal(); }
+        else if (action === "import-csv-submit") {
+          var rawCsv = (document.getElementById("inp-csv-text") || {}).value || "";
+          var lines = rawCsv.split(/\r?\n/).filter(Boolean);
+          var added = 0;
+          lines.forEach(function (l, i) {
+            var parts = l.split(",").map(function (s) { return s.trim(); });
+            if (!parts[0] || /player/i.test(parts[0])) return;
+            state.radar.players.push({
+              id: "csv_" + i + "_" + Date.now(), name: parts[0], pos: (parts[1] || "WR").toUpperCase(), team: parts[2] || "NFL", opp: parts[3] || "vs OPP",
+              slate: "satmon", loc: "FA", wopr: Number(parts[4]) || 0.55, l2_wopr: 0.60, s_tp: 18, p3_tp: 20, w15_tp: 22, l2_tp: 21,
+              tprr_s: Number(parts[5]) || 24, tprr_15: Number(parts[5]) || 25, s_ppg: 11.0, s_xfp: 13.0, w15_ppr: 11.0, w15_t: 6,
+              vac: 0, cross_vac: 0, l3_car: 0, consec_rising: 1, r_ypg: 0, w15_ra: 0, w15_ry: 0, w15_pa: 0, p3_snap: 75, w15_snap: 80, w15_c: 0,
+              defRk: 12, implied: 23.0, align: 1.0, slot: false, baseV30: 62.0, mod: 4.0, raw: mkRaw({ re: 5.5, rcy: 68, rct: 0.45 })
+            });
+            added++;
+          });
+          closeCsvModal();
+          renderBreakoutTab();
+          showToast("Imported " + added + " players into Breakout Radar!", "success");
+        }
+        else if (action === "export-csv") { exportPredictionsCsv(); }
+        else if (action === "apply-lineup-fix") { state.lineup.fixed = true; renderLineupTab(); showToast("Swapped Isaiah Likely into WRT2!", "success"); }
+        else if (action === "reset-lineup-fix") { state.lineup.fixed = false; renderLineupTab(); }
+        else if (action === "set-draft-strat") { state.draft[mode].strategy = id; renderDraftTab(mode); }
+        else if (action === "toggle-bye-mode") { state.draft.redraft.byeMode = state.draft.redraft.byeMode === "spread" ? "punt" : "spread"; renderDraftTab("redraft"); }
+        else if (action === "draft-player") {
+          var ws = state.draft[mode];
+          if (!ws.drafted[id]) {
+            ws.drafted[id] = { by: by, pick: ws.pick };
+            ws.pick++;
+            renderDraftTab(mode);
+          }
+        }
+        else if (action === "sim-draft") {
+          var dws = state.draft[mode];
+          var pool = DRAFT_POOL.filter(function (p) { return !dws.drafted[p.id]; }).sort(function (a, b) { return mode === "redraft" ? a.adpR - b.adpR : a.adpD - b.adpD; });
+          for (var c = 0; c < Math.min(3, pool.length); c++) {
+            dws.drafted[pool[c].id] = { by: "OPP", pick: dws.pick };
+            dws.pick++;
+          }
+          renderDraftTab(mode);
+          showToast("Simulated 3 opponent picks — You are ON THE CLOCK!", "success");
+        }
+        else if (action === "reset-draft") { state.draft[mode].drafted = {}; state.draft[mode].pick = 1; renderDraftTab(mode); }
+      });
+
+      document.addEventListener("input", function (e) {
+        var el = e.target;
+        var action = el.getAttribute("data-action");
+        if (action === "set-threshold") {
+          state.radar.threshold = Number(el.value);
+          renderBreakoutTab();
+        } else if (action === "search-radar") {
+          state.radar.search = el.value;
+          renderBreakoutTab(true);
+        } else if (action === "set-chop-bid") {
+          state.chop.simBid = Number(el.value);
+          renderChopTab();
+        }
+      });
+
+      document.addEventListener("change", function (e) {
+        var el = e.target;
+        var action = el.getAttribute("data-action");
+        var id = el.getAttribute("data-id");
+        if (action === "edit-actual") {
+          if (el.value === "" || isNaN(Number(el.value))) delete state.actuals[id];
+          else state.actuals[id] = Number(el.value);
+          saveLS(KEY_ACTUALS, state.actuals);
+          renderBreakoutTab();
+        } else if (action === "edit-scoring") {
+          state.scoring[id] = Number(el.value) || 0;
+          state.scoring.id = "custom";
+          state.scoring.shortName = "Custom Matrix";
+          state.mcCache = {};
+          saveLS(KEY_SCORING, state.scoring);
+          var actLgE = getActiveLeagueObj();
+          if (actLgE) { actLgE.scoring = JSON.parse(JSON.stringify(state.scoring)); saveLS(KEY_LEAGUES, state.savedLeagues); }
+          renderAll();
+        }
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") {
+          closeInspector();
+          closeScoringModal();
+          closeConnectModal();
+          closeCsvModal();
+        }
+      });
+
+      /* =======================================================================
+         17. SAFE INITIALIZATION
+         ======================================================================= */
+      document.addEventListener("DOMContentLoaded", function () {
+        try {
+          var params = new URLSearchParams(window.location.search);
+          var sp = params.get("scoring");
+          if (sp && SCORING_PRESETS[sp]) {
+            state.scoring = JSON.parse(JSON.stringify(SCORING_PRESETS[sp]));
+          }
+          initDemoChop();
+          var savedLeague = restoreSavedLeague();
+          renderAll();
+          loadCloudFeed().then(function () {
+            if (savedLeague && savedLeague.platform === "sleeper" && savedLeague.sleeperLeagueId) {
+              syncSleeperLeague(savedLeague.sleeperLeagueId);
+            }
+          });
+          if (!loadLS(KEY_TOUR, false)) {
+            renderTour(0);
+          }
+        } catch (err) {
+          var banner = document.getElementById("runtime-error-banner");
+          if (banner) {
+            banner.textContent = "GridironOS Runtime Error: " + err.message;
+            banner.classList.remove("hidden");
+          }
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
