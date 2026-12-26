@@ -164,6 +164,55 @@
       border-color: rgba(56, 189, 248, 0.5);
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
     }
+
+    /* Multi-League Switcher Bar */
+    .league-bar {
+      max-width: 1640px;
+      margin: 0 auto;
+      padding: 6px 16px 8px;
+      border-top: 1px solid rgba(30, 41, 59, 0.75);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      overflow-x: auto;
+    }
+    .league-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-light);
+      background: var(--bg-card);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .league-tab:hover { color: #fff; border-color: #475569; }
+    .league-tab.active {
+      background: rgba(52, 211, 153, 0.14);
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.5);
+    }
+    .league-tab-close {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: var(--text-dim);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+    }
+    .league-tab-close:hover { background: rgba(244, 63, 94, 0.25); color: #fda4af; }
     .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
     .dot-amber { background: var(--amber); }
     .dot-cyan { background: var(--cyan); }
@@ -542,6 +591,7 @@
         <button type="button" class="btn btn-emerald btn-sm" data-action="share-app">Share App</button>
       </div>
     </div>
+    <div id="league-tabs-bar" class="league-bar hidden" aria-label="Synced Leagues"></div>
   </header>
 
   <!-- Main Workspace Viewport -->
@@ -571,6 +621,8 @@
       var KEY_LOCS = "gridiron_v6_locs";
       var KEY_TELEMETRY = "gridiron_v6_telemetry";
       var KEY_LEAGUE = "gridiron_v6_league";
+      var KEY_LEAGUES = "gridiron_v6_leagues";
+      var KEY_ACTIVE_LEAGUE = "gridiron_v6_active_league";
       var IDB_NAME = "gridiron_v6_sleeper_db";
 
       var SCORING_PRESETS = {
@@ -726,6 +778,8 @@
         platform: "demo",
         connLabel: "Connect League",
         isLive: false,
+        savedLeagues: [],
+        activeLeagueUid: null,
         cloudFeed: { isLive: false, week: 16, label: "DEMO SNAPSHOT • WK 16" },
         scoring: loadLS(KEY_SCORING, JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr))),
         actuals: loadLS(KEY_ACTUALS, {}),
@@ -1042,6 +1096,8 @@
           cf.className = state.cloudFeed.isLive ? "badge badge-emerald" : "badge badge-slate";
         }
 
+        renderLeagueTabs();
+
         var navBtns = document.querySelectorAll(".nav-btn");
         for (var i = 0; i < navBtns.length; i++) {
           var t = navBtns[i].getAttribute("data-tab");
@@ -1228,60 +1284,98 @@
          ======================================================================= */
       function renderLineupTab() {
         var myPlayers = state.radar.players.filter(function (p) { return p.loc === "MINE"; });
-        function findP(id) {
-          return state.radar.players.find(function (x) { return x.id === id; });
+
+        if (myPlayers.length === 0) {
+          document.getElementById("app-viewport").innerHTML = '<div class="card card-pad stack" style="text-align:center;padding:36px 20px;">'
+            + '<div style="font-size:18px;font-weight:900;color:#fff;">No Roster Players Synced Yet</div>'
+            + '<div style="font-size:13px;color:#94a3b8;max-width:460px;margin:0 auto;">Sync your Sleeper, ESPN, or Yahoo league—or click any player's location badge on Breakout Radar to tag them as <strong>★ MY ROSTER</strong>.</div>'
+            + '<div style="margin-top:8px;"><button type="button" class="btn btn-cyan-solid" data-action="open-connect" data-tab="sleeper">Connect League</button></div>'
+            + "</div>";
+          return;
         }
 
-        var bucky = { id: "bucky_out", name: "Bucky Irving", pos: "RB", team: "TB", opp: "@ ATL", inj: "OUT (0.0)", mean: 0.0, floor: 0.0, ceil: 0.0 };
-        var starterIds = ["burrow", "gibbs", "swift", "pickens", "higgins", "bowers", "mcbride", state.lineup.fixed ? "likely" : "bucky_out", "flowers"];
-        var slotNames = ["QB", "RB1", "RB2", "WR1", "WR2", "TE", "WRT1", "WRT2", "WRT3"];
+        // Score all rostered players with Monte Carlo and sort by projected Mean
+        var pool = myPlayers.map(function (p) {
+          return { p: p, mc: runMonteCarlo(p), v: computeV31(p) };
+        }).sort(function (a, b) { return b.mc.mean - a.mc.mean; });
 
-        var starters = starterIds.map(function (id, idx) {
-          if (id === "bucky_out") return { slot: slotNames[idx], p: bucky, mc: { mean: 0, floor: 0, ceil: 0 }, isOut: true };
-          var pl = findP(id) || myPlayers[idx % Math.max(1, myPlayers.length)];
-          var mc = runMonteCarlo(pl);
-          return { slot: slotNames[idx], p: pl, mc: mc, isOut: false };
-        });
+        var usedIds = {};
+        function pickBest(allowedPos) {
+          for (var i = 0; i < pool.length; i++) {
+            var item = pool[i];
+            if (!usedIds[item.p.id] && allowedPos.indexOf(item.p.pos) !== -1) {
+              usedIds[item.p.id] = true;
+              return item;
+            }
+          }
+          return null;
+        }
 
-        var benchList = state.lineup.fixed
-          ? [{ p: bucky, mc: { mean: 0, floor: 0, ceil: 0 }, isOut: true }]
-          : [{ p: findP("likely"), mc: runMonteCarlo(findP("likely")), isOut: false }];
+        var slotDefs = [
+          { slot: "QB", pos: ["QB"] },
+          { slot: "RB1", pos: ["RB"] },
+          { slot: "RB2", pos: ["RB"] },
+          { slot: "WR1", pos: ["WR"] },
+          { slot: "WR2", pos: ["WR"] },
+          { slot: "TE", pos: ["TE"] },
+          { slot: "FLEX1", pos: ["RB", "WR", "TE"] },
+          { slot: "FLEX2", pos: ["RB", "WR", "TE"] },
+          { slot: "FLEX3", pos: ["RB", "WR", "TE"] }
+        ];
 
-        myPlayers.forEach(function (pl) {
-          if (starterIds.indexOf(pl.id) === -1 && pl.id !== "likely") {
-            benchList.push({ p: pl, mc: runMonteCarlo(pl), isOut: false });
+        var starters = [];
+        slotDefs.forEach(function (def) {
+          var picked = pickBest(def.pos);
+          if (picked) {
+            starters.push({ slot: def.slot, p: picked.p, mc: picked.mc, v: picked.v });
           }
         });
+
+        var benchList = pool.filter(function (item) { return !usedIds[item.p.id]; });
 
         var totMean = starters.reduce(function (s, x) { return s + x.mc.mean; }, 0).toFixed(1);
         var totFloor = starters.reduce(function (s, x) { return s + x.mc.floor; }, 0).toFixed(1);
         var totCeil = starters.reduce(function (s, x) { return s + x.mc.ceil; }, 0).toFixed(1);
 
-        var likelyMc = runMonteCarlo(findP("likely"));
-        var flowersMc = runMonteCarlo(findP("flowers"));
-
-        var bannerHtml = !state.lineup.fixed
-          ? '<div class="alert-box"><div><strong style="color:#fda4af;">⚠ INJURED STARTER ALERT (WRT2)</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Bucky Irving is <strong>OUT (0.0 pts)</strong>. Swap in <strong>Isaiah Likely (' + likelyMc.mean + ' Mean)</strong> for +' + likelyMc.mean + ' projected pts.</div></div><button type="button" class="btn btn-emerald-solid btn-sm" data-action="apply-lineup-fix">Apply Optimal Fix</button></div>'
-          : '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP ACTIVE</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Zero injured starters. Isaiah Likely is locked into WRT2.</div></div><button type="button" class="btn btn-sm" data-action="reset-lineup-fix">Undo Swap</button></div>';
+        var bannerHtml = '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP AUTO-BUILT (' + esc(state.leagueName) + ')</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Top ' + starters.length + ' starters automatically slotted by 2,000-trial Monte Carlo Mean under <strong>' + esc(state.scoring.shortName) + '</strong>.</div></div><button type="button" class="btn btn-sm btn-cyan" data-action="switch-tab" data-tab="breakout">Scout Waiver Wire →</button></div>';
 
         var starterRows = starters.map(function (s) {
-          var rowAttr = s.isOut ? "" : ' class="clickable" data-action="inspect-player" data-id="' + s.p.id + '"';
-          return "<tr" + rowAttr + ">"
-            + '<td><span class="pos-pill pos-' + s.p.pos + '" style="width:46px;">' + s.slot + "</span></td>"
+          return '<tr class="clickable" data-action="inspect-player" data-id="' + s.p.id + '">'
+            + '<td><span class="pos-pill pos-' + s.p.pos + '" style="width:50px;">' + s.slot + "</span></td>"
             + '<td><strong style="color:#fff;">' + esc(s.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + s.p.team + " " + s.p.opp + "</span>"
-            + (s.isOut ? ' <span class="badge badge-rose">OUT</span>' : "") + "</td>"
+            + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + "</td>"
             + '<td class="text-right mono" style="font-size:12px;"><span style="color:#94a3b8;">' + s.mc.floor + '</span> / <strong style="color:#fff;">' + s.mc.mean + '</strong> / <span style="color:#34d399;">' + s.mc.ceil + "</span></td>"
             + "</tr>";
         }).join("");
 
-        var benchRows = benchList.map(function (b) {
-          var rowAttr = b.isOut ? "" : ' class="clickable" data-action="inspect-player" data-id="' + b.p.id + '"';
-          return "<tr" + rowAttr + ">"
-            + '<td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + "</span></td>"
-            + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + "</strong>" + (b.isOut ? ' <span class="badge badge-rose">OUT</span>' : "") + "</td>"
-            + '<td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + b.mc.mean + " Mean</td>"
-            + "</tr>";
-        }).join("");
+        var benchRows = benchList.length
+          ? benchList.map(function (b) {
+              return '<tr class="clickable" data-action="inspect-player" data-id="' + b.p.id + '">'
+                + '<td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + "</span></td>"
+                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span></td>"
+                + '<td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + b.mc.floor + " / <strong>" + b.mc.mean + "</strong> / " + b.mc.ceil + "</td>"
+                + "</tr>";
+            }).join("")
+          : '<tr><td colspan="3" style="text-align:center;color:#64748b;font-size:12px;padding:14px;">All rostered players are currently in the starting lineup.</td></tr>';
+
+        // Dynamic FLEX bubble comparison: last FLEX starter vs top bench RB/WR/TE
+        var flexStarter = null;
+        for (var fi = starters.length - 1; fi >= 0; fi--) {
+          if (["RB", "WR", "TE"].indexOf(starters[fi].p.pos) !== -1) {
+            flexStarter = starters[fi];
+            break;
+          }
+        }
+        var topBenchFlex = benchList.find(function (b) { return ["RB", "WR", "TE"].indexOf(b.p.pos) !== -1; }) || null;
+
+        var h2hHtml = "";
+        if (flexStarter && topBenchFlex) {
+          var diff = Number((flexStarter.mc.mean - topBenchFlex.mc.mean).toFixed(1));
+          h2hHtml = '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong>' + esc(flexStarter.p.name) + " (" + flexStarter.p.pos + ", " + flexStarter.p.team + " " + flexStarter.p.opp + ')</strong><span class="badge badge-emerald">START (' + flexStarter.slot + ')</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + flexStarter.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flexStarter.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + flexStarter.mc.ceil + "</div></div></div></div>"
+            + '<div class="kpi-box"><div class="row-between"><strong>' + esc(topBenchFlex.p.name) + " (" + topBenchFlex.p.pos + ", " + topBenchFlex.p.team + " " + topBenchFlex.p.opp + ')</strong><span class="badge badge-slate">BENCH (' + (diff >= 0 ? "-" : "+") + Math.abs(diff) + ' pts)</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + topBenchFlex.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + topBenchFlex.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + topBenchFlex.mc.ceil + "</div></div></div></div>";
+        } else {
+          h2hHtml = '<div class="kpi-box" style="font-size:12px;color:#94a3b8;">Add or sync more RB/WR/TE depth to compare your closest FLEX start/sit decision head-to-head.</div>';
+        }
 
         var html = '<div class="stack">'
           + bannerHtml
@@ -1293,13 +1387,12 @@
           + "</div>"
           + '<div class="two-col">'
           + '<div class="stack">'
-          + '<div class="card"><div class="card-header"><strong>Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for Monte Carlo Sim</span></div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Floor / Mean / Ceil</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
-          + '<div class="card"><div class="card-header"><strong>Bench Candidates</strong></div><div class="table-wrap"><table><tbody>' + benchRows + "</tbody></table></div></div>"
+          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for Monte Carlo Sim</span></div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Floor / Mean / Ceil</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
+          + '<div class="card"><div class="card-header"><strong>Bench (' + benchList.length + ')</strong></div><div class="table-wrap"><table><tbody>' + benchRows + "</tbody></table></div></div>"
           + "</div>"
           + '<div class="card card-pad stack">'
-          + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">FLEX Head-to-Head Comparison (' + esc(state.scoring.shortName) + ")</div>"
-          + '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong>Isaiah Likely (TE, NYG @ DET)</strong><span class="badge badge-emerald">OPTIMAL</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + likelyMc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + likelyMc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + likelyMc.ceil + "</div></div></div></div>"
-          + '<div class="kpi-box"><div class="row-between"><strong>Zay Flowers (WR, BAL vs CLE)</strong><span class="badge badge-slate">FLEX</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + flowersMc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flowersMc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + flowersMc.ceil + "</div></div></div></div>"
+          + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">Closest FLEX Start/Sit Decision (' + esc(state.scoring.shortName) + ")</div>"
+          + h2hHtml
           + "</div></div></div>";
 
         document.getElementById("app-viewport").innerHTML = html;
@@ -1715,6 +1808,51 @@
       /* =======================================================================
          15. ASYNC INTEGRATIONS (CLOUD FEED, SLEEPER, ESPN, TELEMETRY)
          ======================================================================= */
+      function loadAllSavedLeagues() {
+        var list = loadLS(KEY_LEAGUES, null);
+        if (Array.isArray(list) && list.length > 0) return list;
+        // Migrate legacy single saved league automatically
+        var legacy = loadLS(KEY_LEAGUE, null);
+        if (legacy && legacy.isLive) {
+          var uid = legacy.sleeperLeagueId ? ("sleeper_" + legacy.sleeperLeagueId) : ((legacy.platform || "custom") + "_" + normName(legacy.leagueName || "league"));
+          var migrated = Object.assign({ uid: uid, scoring: state.scoring, manualLocs: loadLS(KEY_LOCS, {}) }, legacy);
+          saveLS(KEY_LEAGUES, [migrated]);
+          saveLS(KEY_ACTIVE_LEAGUE, uid);
+          return [migrated];
+        }
+        return [];
+      }
+
+      function getActiveLeagueObj() {
+        if (!state.activeLeagueUid) return null;
+        return state.savedLeagues.find(function (l) { return l.uid === state.activeLeagueUid; }) || null;
+      }
+
+      function renderLeagueTabs() {
+        var bar = document.getElementById("league-tabs-bar");
+        if (!bar) return;
+        if (!state.savedLeagues || state.savedLeagues.length === 0) {
+          bar.classList.add("hidden");
+          bar.innerHTML = "";
+          return;
+        }
+        bar.classList.remove("hidden");
+        var tabsHtml = state.savedLeagues.map(function (lg) {
+          var isAct = lg.uid === state.activeLeagueUid;
+          var platBadge = lg.platform === "sleeper" ? "SLEEPER" : lg.platform === "espn" ? "ESPN" : "CUSTOM";
+          return '<div class="' + (isAct ? "league-tab active" : "league-tab") + '" data-action="switch-league" data-id="' + esc(lg.uid) + '">'
+            + '<span class="dot ' + (isAct ? "dot-emerald" : "dot-amber") + '"></span>'
+            + '<span>' + esc(lg.leagueName) + '</span>'
+            + '<span style="font-size:9px;opacity:0.7;font-family:var(--font-mono);">' + platBadge + '</span>'
+            + '<button type="button" class="league-tab-close" title="Remove league" data-action="remove-league" data-id="' + esc(lg.uid) + '">×</button>'
+            + "</div>";
+        }).join("");
+
+        bar.innerHTML = '<span class="kpi-label" style="margin-right:4px;white-space:nowrap;">Leagues:</span>'
+          + tabsHtml
+          + '<button type="button" class="btn btn-xs btn-cyan" data-action="open-connect" data-tab="sleeper">+ Add League</button>';
+      }
+
       function persistLeagueState(extra) {
         var locByName = {};
         state.radar.players.forEach(function (p) {
@@ -1722,27 +1860,43 @@
             locByName[normName(p.name)] = p.loc;
           }
         });
-        var saved = loadLS(KEY_LEAGUE, {}) || {};
-        var payload = {
+        var uid = (extra && extra.uid)
+          || (extra && extra.sleeperLeagueId ? "sleeper_" + extra.sleeperLeagueId : null)
+          || ((state.platform || "custom") + "_" + normName(state.leagueName || "league"));
+
+        var existingIdx = state.savedLeagues.findIndex(function (l) { return l.uid === uid; });
+        var prev = existingIdx >= 0 ? state.savedLeagues[existingIdx] : {};
+
+        var entry = {
+          uid: uid,
           leagueName: state.leagueName,
           platform: state.platform,
           connLabel: state.connLabel,
-          isLive: state.isLive,
-          sleeperUserId: state.sleeperUserId || saved.sleeperUserId || null,
-          sleeperLeagueId: (extra && extra.sleeperLeagueId !== undefined) ? extra.sleeperLeagueId : (saved.sleeperLeagueId || null),
+          isLive: true,
+          sleeperUserId: state.sleeperUserId || prev.sleeperUserId || null,
+          sleeperLeagueId: (extra && extra.sleeperLeagueId !== undefined) ? extra.sleeperLeagueId : (prev.sleeperLeagueId || null),
+          scoring: JSON.parse(JSON.stringify(state.scoring)),
           chopTeams: state.chop.teams,
-          locByName: locByName
+          locByName: locByName,
+          manualLocs: prev.manualLocs || {}
         };
-        saveLS(KEY_LEAGUE, payload);
+
+        if (existingIdx >= 0) state.savedLeagues[existingIdx] = entry;
+        else state.savedLeagues.push(entry);
+
+        state.activeLeagueUid = uid;
+        saveLS(KEY_LEAGUES, state.savedLeagues);
+        saveLS(KEY_ACTIVE_LEAGUE, uid);
+        saveLS(KEY_LEAGUE, entry);
       }
 
       function applySavedLocations() {
-        var saved = loadLS(KEY_LEAGUE, null);
-        var manualLocs = loadLS(KEY_LOCS, {});
-        if (saved && saved.isLive && saved.locByName) {
+        var active = getActiveLeagueObj();
+        var manualLocs = (active && active.manualLocs) ? active.manualLocs : loadLS(KEY_LOCS, {});
+        if (active && active.locByName) {
           state.radar.players.forEach(function (p) {
             var nm = normName(p.name);
-            p.loc = saved.locByName[nm] || "FA";
+            p.loc = active.locByName[nm] || "FA";
           });
         }
         state.radar.players.forEach(function (p) {
@@ -1750,19 +1904,59 @@
         });
       }
 
-      function restoreSavedLeague() {
-        var saved = loadLS(KEY_LEAGUE, null);
-        if (!saved || !saved.isLive) return null;
-        state.leagueName = saved.leagueName || "Saved League";
-        state.platform = saved.platform || "custom";
-        state.connLabel = saved.connLabel || state.leagueName;
+      function activateLeague(uid, skipToast) {
+        var lg = state.savedLeagues.find(function (l) { return l.uid === uid; });
+        if (!lg) return null;
+        state.activeLeagueUid = lg.uid;
+        state.leagueName = lg.leagueName || "Saved League";
+        state.platform = lg.platform || "custom";
+        state.connLabel = lg.connLabel || state.leagueName;
         state.isLive = true;
-        if (saved.sleeperUserId) state.sleeperUserId = saved.sleeperUserId;
-        if (Array.isArray(saved.chopTeams) && saved.chopTeams.length > 0) {
-          state.chop.teams = saved.chopTeams;
+        if (lg.sleeperUserId) state.sleeperUserId = lg.sleeperUserId;
+        if (lg.scoring) {
+          state.scoring = JSON.parse(JSON.stringify(lg.scoring));
+          state.mcCache = {};
+          saveLS(KEY_SCORING, state.scoring);
         }
+        if (Array.isArray(lg.chopTeams) && lg.chopTeams.length > 0) {
+          state.chop.teams = lg.chopTeams;
+        }
+        saveLS(KEY_ACTIVE_LEAGUE, lg.uid);
         applySavedLocations();
-        return saved;
+        renderAll();
+        if (!skipToast) showToast("Switched to " + state.leagueName, "success");
+        return lg;
+      }
+
+      function removeSavedLeague(uid) {
+        state.savedLeagues = state.savedLeagues.filter(function (l) { return l.uid !== uid; });
+        saveLS(KEY_LEAGUES, state.savedLeagues);
+        if (state.activeLeagueUid === uid) {
+          if (state.savedLeagues.length > 0) {
+            activateLeague(state.savedLeagues[0].uid, false);
+          } else {
+            state.activeLeagueUid = null;
+            try { localStorage.removeItem(KEY_ACTIVE_LEAGUE); localStorage.removeItem(KEY_LEAGUE); } catch (e) {}
+            state.leagueName = "Guest Demo League";
+            state.platform = "demo";
+            state.isLive = false;
+            state.connLabel = "Connect League";
+            initDemoChop();
+            renderAll();
+            showToast("Removed league & returned to Guest Demo");
+          }
+        } else {
+          renderLeagueTabs();
+          showToast("Removed league tab");
+        }
+      }
+
+      function restoreSavedLeague() {
+        state.savedLeagues = loadAllSavedLeagues();
+        if (state.savedLeagues.length === 0) return null;
+        var activeUid = loadLS(KEY_ACTIVE_LEAGUE, state.savedLeagues[0].uid);
+        var found = state.savedLeagues.find(function (l) { return l.uid === activeUid; }) || state.savedLeagues[0];
+        return activateLeague(found.uid, true);
       }
 
       async function loadCloudFeed() {
@@ -1779,6 +1973,57 @@
             showToast("Loaded Cloud Feed (Week " + (json.week || 16) + ")", "success");
           }
         } catch (e) {}
+      }
+
+      async function fetchLiveThuFriActuals() {
+        var thuPlayers = state.radar.players.filter(function (p) { return p.slate === "thufri"; });
+        if (thuPlayers.length === 0) return;
+        var alreadyHas = thuPlayers.some(function (p) { return p.actualThuFri !== undefined && p.actualThuFri !== null; });
+        if (alreadyHas) return;
+        var season = 2026;
+        var wk = state.cloudFeed.week || 16;
+        try {
+          showToast("Fetching live Week " + wk + " Thu/Fri box scores from Sleeper...");
+          var res = await fetch(SLEEPER_BASE + "/stats/nfl/regular/" + season + "/" + wk);
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          var stats = await res.json();
+          if (!stats || typeof stats !== "object") return;
+          var filled = 0;
+          var sc = state.scoring;
+          thuPlayers.forEach(function (p) {
+            if (!p.sleeper_id) return;
+            var st = stats[String(p.sleeper_id)];
+            if (!st) return;
+            // Compute using active scoring matrix if raw stat keys exist, else fallback to Sleeper pts_ppr
+            var pts = null;
+            if (st.pass_yd || st.rush_yd || st.rec || st.rec_yd || st.pass_td || st.rush_td || st.rec_td) {
+              var rawActual = {
+                py: Number(st.pass_yd || 0), ptd: Number(st.pass_td || 0), pc: Number(st.pass_cmp || 0),
+                pfd: Number(st.pass_fd || 0), pi: Number(st.pass_int || 0), p40: Number(st.pass_40p || 0),
+                ry: Number(st.rush_yd || 0), rtd: Number(st.rush_td || 0), ra: Number(st.rush_att || 0),
+                rfd: Number(st.rush_fd || 0), r40: Number(st.rush_40p || 0),
+                re: Number(st.rec || 0), rcy: Number(st.rec_yd || 0), rct: Number(st.rec_td || 0),
+                rcfd: Number(st.rec_fd || 0), c40: Number(st.rec_40p || 0),
+                fm: Number(st.fum_lost || 0)
+              };
+              pts = Number(scoreRawLine(rawActual, p.pos, sc).toFixed(1));
+            } else if (st.pts_ppr !== undefined) {
+              pts = Number(Number(st.pts_ppr).toFixed(1));
+            }
+            if (pts !== null) {
+              p.actualThuFri = pts;
+              filled++;
+            }
+          });
+          if (filled > 0) {
+            renderBreakoutTab();
+            showToast("Loaded " + filled + " live Thu/Fri actuals!", "success");
+          } else {
+            showToast("No Week " + wk + " Thu/Fri stats published on Sleeper yet.");
+          }
+        } catch (e) {
+          showToast("Could not fetch live Thu/Fri stats: " + e.message);
+        }
       }
 
       async function lookupSleeperUser() {
@@ -1993,6 +2238,8 @@
             state.scoring = JSON.parse(JSON.stringify(SCORING_PRESETS[id]));
             state.mcCache = {};
             saveLS(KEY_SCORING, state.scoring);
+            var actLgP = getActiveLeagueObj();
+            if (actLgP) { actLgP.scoring = JSON.parse(JSON.stringify(state.scoring)); saveLS(KEY_LEAGUES, state.savedLeagues); }
             openScoringModal();
             renderAll();
             showToast("Applied preset: " + state.scoring.name, "success");
@@ -2032,8 +2279,23 @@
           openConnectModal("cloud");
         }
         else if (action === "submit-telemetry") { submitTelemetry(); }
+        else if (action === "switch-league") {
+          if (e.target.closest("[data-action='remove-league']")) return;
+          activateLeague(id, false);
+        }
+        else if (action === "remove-league") {
+          e.stopPropagation();
+          removeSavedLeague(id);
+        }
         else if (action === "reset-demo") {
-          try { localStorage.removeItem(KEY_LEAGUE); localStorage.removeItem(KEY_LOCS); } catch (e) {}
+          try {
+            localStorage.removeItem(KEY_LEAGUE);
+            localStorage.removeItem(KEY_LEAGUES);
+            localStorage.removeItem(KEY_ACTIVE_LEAGUE);
+            localStorage.removeItem(KEY_LOCS);
+          } catch (e) {}
+          state.savedLeagues = [];
+          state.activeLeagueUid = null;
           state.leagueName = "Guest Demo League";
           state.platform = "demo";
           state.isLive = false;
@@ -2042,22 +2304,29 @@
           initDemoChop();
           closeConnectModal();
           renderAll();
-          showToast("Cleared saved league & restored Guest Demo");
+          showToast("Cleared all saved leagues & restored Guest Demo");
         }
         else if (action === "share-app") { shareAppUrl(); }
         else if (action === "set-loc-filter") { state.radar.locFilter = id; renderBreakoutTab(); }
         else if (action === "set-pos-filter") { state.radar.posFilter = id; renderBreakoutTab(); }
         else if (action === "set-slate-filter") { state.radar.slateFilter = id; renderBreakoutTab(); }
         else if (action === "toggle-sort-dir") { state.radar.sortDir = state.radar.sortDir === "asc" ? "desc" : "asc"; renderBreakoutTab(); }
-        else if (action === "toggle-thufri-actuals") { state.radar.showThuFriActuals = !state.radar.showThuFriActuals; renderBreakoutTab(); }
+        else if (action === "toggle-thufri-actuals") { state.radar.showThuFriActuals = !state.radar.showThuFriActuals; renderBreakoutTab(); if (state.radar.showThuFriActuals) fetchLiveThuFriActuals(); }
         else if (action === "cycle-loc") {
           e.stopPropagation();
           var pl = state.radar.players.find(function (x) { return x.id === id; });
           if (pl) {
             pl.loc = pl.loc === "MINE" ? "FA" : pl.loc === "FA" ? "OTHER" : "MINE";
-            var map = loadLS(KEY_LOCS, {});
-            map[pl.id] = pl.loc;
-            saveLS(KEY_LOCS, map);
+            var actLgC = getActiveLeagueObj();
+            if (actLgC) {
+              actLgC.manualLocs = actLgC.manualLocs || {};
+              actLgC.manualLocs[pl.id] = pl.loc;
+              saveLS(KEY_LEAGUES, state.savedLeagues);
+            } else {
+              var map = loadLS(KEY_LOCS, {});
+              map[pl.id] = pl.loc;
+              saveLS(KEY_LOCS, map);
+            }
             renderBreakoutTab();
           }
         }
@@ -2145,6 +2414,8 @@
           state.scoring.shortName = "Custom Matrix";
           state.mcCache = {};
           saveLS(KEY_SCORING, state.scoring);
+          var actLgE = getActiveLeagueObj();
+          if (actLgE) { actLgE.scoring = JSON.parse(JSON.stringify(state.scoring)); saveLS(KEY_LEAGUES, state.savedLeagues); }
           renderAll();
         }
       });
