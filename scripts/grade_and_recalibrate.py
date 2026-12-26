@@ -1,19 +1,31 @@
 #!/usr/bin/env python3
 """
-GridironOS V6.1 — Automated Tuesday Grading & Accuracy Log
-Compares locked pre-kickoff predictions in Supabase against actual NFL stats from nflreadpy
-(strictly Zero PII — NFL player stats only) and writes data/accuracy_report.json.
+GridironOS V6.1 — Weekly Blind-Test Grader & 6-Week Damped Recalibration Engine
+Implements the "Sweet Spot" cadence:
+  1. Every Week (Tuesday):
+     - Grades locked pre-kickoff predictions against completed nflreadpy PPR actuals.
+     - Computes MAE, positional bias, and Flag Hit Rate % (v31_score >= 68).
+     - Logs Zero-PII graded rows to Supabase (`graded_results`) + `data/weekly_grades.json`.
+  2. Every 6 Weeks (Weeks 6, 12, 18 — or --force-recalibrate):
+     - Runs a damped (±5% max per cycle) challenger weight recalibration over the
+       rolling 6-week graded window (minimum 250 graded player-weeks).
+     - Writes a shadow-mode report to `data/recalibration_report.json` (never mutates
+       live V3.1 weights without beating baseline MAE over 4+ weeks).
+  3. Full-Season Audit (Week 18):
+     - Marks `full_season_retrain_ready = True` with season-wide accuracy metrics.
 """
 
 import argparse
 import datetime as dt
 import json
+import math
 import os
 from pathlib import Path
-from typing import Dict, List
+from typing import Any, Dict, List, Optional
 
 import nflreadpy as nfl
 import numpy as np
+import pandas as pd
 import requests
 
 
@@ -21,26 +33,31 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
-BREAKOUT_BAR = {"QB": 24.0, "RB": 18.0, "WR": 18.0, "TE": 14.0}
+RECALIBRATION_WEEKS = {6, 12, 18}
+MIN_RECAL_SAMPLES = 250
+MAX_DAMPED_SHIFT = 0.05  # +/- 5% cap per recalibration cycle
+BOOM_BARS = {"QB": 24.0, "RB": 18.0, "WR": 18.0, "TE": 14.0}
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description="Grade prior week's locked blind predictions")
-    parser.add_argument("--season", type=int, default=None)
-    parser.add_argument("--week", type=int, default=None, help="Completed week to grade")
-    args = parser.parse_args()
+def safe_float(val: Any, default: float = 0.0) -> float:
+    try:
+        if val is None or (isinstance(val, float) and math.isnan(val)):
+            return default
+        if pd.isna(val):
+            return default
+        return float(val)
+    except Exception:
+        return default
 
-    season = args.season or int(nfl.get_current_season())
-    completed_week = args.week or max(1, int(nfl.get_current_week()) - 1)
 
-    sb_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
-    if sb_url.lower().endswith("/rest/v1"):
-        sb_url = sb_url[: -len("/rest/v1")].rstrip("/")
-    sb_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
-    if not sb_url or not sb_key:
-        print("Supabase secrets not configured — skipping Tuesday cloud grading.")
-        return
+def normalize_sb_url(url: str) -> str:
+    u = (url or "").strip().rstrip("/")
+    if u.lower().endswith("/rest/v1"):
+        u = u[: -len("/rest/v1")]
+    return u.rstrip("/")
 
+
+def supabase_headers(sb_key: str, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     headers = {
         "apikey": sb_key,
         "Content-Type": "application/json",
@@ -48,95 +65,299 @@ def main() -> None:
     }
     if not sb_key.startswith("sb_"):
         headers["Authorization"] = f"Bearer {sb_key}"
+    if extra:
+        headers.update(extra)
+    return headers
 
-    r = requests.get(
-        f"{sb_url}/rest/v1/locked_predictions?season=eq.{season}&week=eq.{completed_week}&select=*",
-        headers=headers,
-        timeout=25,
+
+def score_ppr_baseline(raw: Dict[str, Any]) -> float:
+    """Compute standard Full-PPR (4pt Pass TD) expected points from proj_raw_json."""
+    if not isinstance(raw, dict):
+        return 0.0
+    pts = (
+        safe_float(raw.get("py")) * 0.04
+        + safe_float(raw.get("ptd")) * 4.0
+        + safe_float(raw.get("pi")) * -2.0
+        + safe_float(raw.get("ry")) * 0.10
+        + safe_float(raw.get("rtd")) * 6.0
+        + safe_float(raw.get("re")) * 1.0
+        + safe_float(raw.get("rcy")) * 0.10
+        + safe_float(raw.get("rct")) * 6.0
+        + safe_float(raw.get("fm")) * 0.55 * -2.0
     )
-    r.raise_for_status()
-    preds: List[Dict] = r.json()
-    if not preds:
-        print(f"No locked predictions found in Supabase for {season} Week {completed_week}.")
+    return round(max(0.0, pts), 2)
+
+
+def fetch_locked_predictions(season: int, week: int) -> List[Dict[str, Any]]:
+    """Fetch locked pre-kickoff predictions from Supabase, falling back to local weekly_radar.json."""
+    sb_url = normalize_sb_url(os.getenv("SUPABASE_URL", ""))
+    sb_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+
+    if sb_url and sb_key:
+        endpoint = f"{sb_url}/rest/v1/locked_predictions"
+        params = {
+            "season": f"eq.{season}",
+            "week": f"eq.{week}",
+            "select": "player_id,player_name,pos,team,opp,v31_score,tier,proj_raw_json,triggers",
+        }
+        try:
+            r = requests.get(endpoint, headers=supabase_headers(sb_key), params=params, timeout=20)
+            if r.status_code == 200:
+                rows = r.json()
+                if isinstance(rows, list) and rows:
+                    print(f"Loaded {len(rows)} locked predictions from Supabase for {season} Wk {week}.")
+                    return rows
+        except Exception as exc:
+            print(f"Warning: Supabase fetch failed ({exc}); falling back to local radar JSON.")
+
+    local_radar = DATA_DIR / "weekly_radar.json"
+    if local_radar.exists():
+        with open(local_radar, "r", encoding="utf-8") as f:
+            payload = json.load(f)
+        if int(payload.get("week", 0)) == week:
+            rows = []
+            for p in payload.get("players", []):
+                rows.append(
+                    {
+                        "player_id": p.get("id"),
+                        "player_name": p.get("name"),
+                        "pos": p.get("pos"),
+                        "team": p.get("team"),
+                        "opp": p.get("opp_team", p.get("opp")),
+                        "v31_score": p.get("v31Score", 0.0),
+                        "tier": p.get("tier", ""),
+                        "proj_raw_json": p.get("raw", {}),
+                        "triggers": p.get("triggers", []),
+                    }
+                )
+            print(f"Loaded {len(rows)} predictions from local weekly_radar.json for Wk {week}.")
+            return rows
+
+    return []
+
+
+def push_graded_results(rows: List[Dict[str, Any]]) -> None:
+    sb_url = normalize_sb_url(os.getenv("SUPABASE_URL", ""))
+    sb_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+    if not sb_url or not sb_key or not rows:
+        return
+
+    headers = supabase_headers(sb_key, {"Prefer": "resolution=ignore-duplicates"})
+    endpoint = f"{sb_url}/rest/v1/graded_results"
+    for i in range(0, len(rows), 100):
+        chunk = rows[i : i + 100]
+        r = requests.post(endpoint, headers=headers, json=chunk, timeout=20)
+        if r.status_code not in (200, 201, 204):
+            print(f"Supabase graded_results warning ({r.status_code}): {r.text[:200]}")
+
+
+def fetch_rolling_graded_history(season: int, end_week: int, window: int = 6) -> List[Dict[str, Any]]:
+    """Fetch last `window` weeks of graded results from Supabase or local history."""
+    start_week = max(1, end_week - window + 1)
+    sb_url = normalize_sb_url(os.getenv("SUPABASE_URL", ""))
+    sb_key = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+
+    if sb_url and sb_key:
+        endpoint = f"{sb_url}/rest/v1/graded_results"
+        params = {
+            "season": f"eq.{season}",
+            "week": f"gte.{start_week}",
+            "select": "week,player_id,pos,v31_score,proj_ppr,actual_ppr,abs_error,hit_boom",
+        }
+        try:
+            r = requests.get(endpoint, headers=supabase_headers(sb_key), params=params, timeout=20)
+            if r.status_code == 200:
+                rows = [x for x in r.json() if int(x.get("week", 0)) <= end_week]
+                if rows:
+                    return rows
+        except Exception as exc:
+            print(f"Warning: Could not pull rolling graded history from Supabase ({exc}).")
+
+    local_path = DATA_DIR / "weekly_grades.json"
+    if local_path.exists():
+        with open(local_path, "r", encoding="utf-8") as f:
+            hist = json.load(f)
+        out: List[Dict[str, Any]] = []
+        for wk_entry in hist.get("weeks", []):
+            wk = int(wk_entry.get("week", 0))
+            if start_week <= wk <= end_week:
+                out.extend(wk_entry.get("rows", []))
+        return out
+
+    return []
+
+
+def run_damped_recalibration(season: int, week: int, history: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Compute +/-5% max damped challenger multipliers per position over a 6-week window.
+    Outputs in shadow mode so live V3.1 weights are never overwritten prematurely.
+    """
+    sample_count = len(history)
+    if sample_count < MIN_RECAL_SAMPLES:
+        return {
+            "status": "SKIPPED_LOW_SAMPLE",
+            "season": season,
+            "week": week,
+            "samples": sample_count,
+            "min_required": MIN_RECAL_SAMPLES,
+            "full_season_retrain_ready": week >= 18,
+            "updated_utc": dt.datetime.utcnow().isoformat() + "Z",
+        }
+
+    df = pd.DataFrame(history)
+    pos_adjustments: Dict[str, Dict[str, Any]] = {}
+    for pos in ["QB", "RB", "WR", "TE"]:
+        sub = df[df["pos"] == pos]
+        if sub.empty:
+            continue
+        mean_proj = float(sub["proj_ppr"].mean())
+        mean_act = float(sub["actual_ppr"].mean())
+        mae = float(sub["abs_error"].mean())
+        raw_ratio = (mean_act / mean_proj) if mean_proj > 0 else 1.0
+        # Damped to +/- 5% max per 6-week cycle
+        damped_mult = round(float(np.clip(raw_ratio, 1.0 - MAX_DAMPED_SHIFT, 1.0 + MAX_DAMPED_SHIFT)), 4)
+        pos_adjustments[pos] = {
+            "samples": int(len(sub)),
+            "mae": round(mae, 2),
+            "bias_pts": round(mean_act - mean_proj, 2),
+            "challenger_multiplier": damped_mult,
+        }
+
+    report = {
+        "status": "SHADOW_CHALLENGER_READY",
+        "mode": "shadow_6wk_damped",
+        "season": season,
+        "week": week,
+        "window_weeks": [max(1, week - 5), week],
+        "samples": sample_count,
+        "overall_mae": round(float(df["abs_error"].mean()), 2),
+        "max_damped_shift": MAX_DAMPED_SHIFT,
+        "promotion_rule": "Promote challenger only if it beats locked V3.1 MAE for 4+ consecutive weeks",
+        "full_season_retrain_ready": week >= 18,
+        "positional_challenger_weights": pos_adjustments,
+        "updated_utc": dt.datetime.utcnow().isoformat() + "Z",
+    }
+
+    out_path = DATA_DIR / "recalibration_report.json"
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    print(f"Wrote 6-week damped shadow recalibration report to {out_path} ({sample_count} samples).")
+    return report
+
+
+def save_local_grade_summary(season: int, week: int, summary: Dict[str, Any], rows: List[Dict[str, Any]]) -> None:
+    path = DATA_DIR / "weekly_grades.json"
+    hist = {"season": season, "weeks": []}
+    if path.exists():
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                hist = json.load(f)
+        except Exception:
+            pass
+
+    weeks = [w for w in hist.get("weeks", []) if int(w.get("week", 0)) != week]
+    weeks.append({"week": week, "summary": summary, "rows": rows})
+    weeks.sort(key=lambda x: int(x.get("week", 0)))
+    hist["season"] = season
+    hist["updated_utc"] = dt.datetime.utcnow().isoformat() + "Z"
+    hist["weeks"] = weeks
+
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(hist, f, separators=(",", ":"))
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="GridironOS Weekly Grader & 6-Week Damped Recalibrator")
+    parser.add_argument("--season", type=int, default=None, help="NFL season year (default: current)")
+    parser.add_argument("--week", type=int, default=None, help="Completed NFL week to grade (default: current - 1)")
+    parser.add_argument("--force-recalibrate", action="store_true", help="Force 6-week damped recalibration run")
+    args = parser.parse_args()
+
+    season = args.season or int(nfl.get_current_season())
+    grade_week = args.week or max(1, int(nfl.get_current_week()) - 1)
+    print(f"Grading GridironOS V3.1 locked predictions for Season {season}, Week {grade_week}...")
+
+    locked = fetch_locked_predictions(season, grade_week)
+    if not locked:
+        print(f"No locked predictions found for Season {season} Week {grade_week}. Skipping grade.")
         return
 
     pstats = nfl.load_player_stats(seasons=[season], summary_level="week").to_pandas()
-    wk_actual = pstats[pstats["week"] == completed_week].copy()
-    pts_col = "fantasy_points_ppr" if "fantasy_points_ppr" in wk_actual.columns else "fantasy_points"
-    actual_map = dict(zip(wk_actual["player_id"].astype(str), wk_actual[pts_col].fillna(0.0).astype(float)))
+    wk_stats = pstats[(pstats["week"] == grade_week) & (pstats["position"].isin(["QB", "RB", "WR", "TE"]))].copy()
+    if wk_stats.empty:
+        print(f"No completed nflreadpy stats published yet for Season {season} Week {grade_week}. Skipping.")
+        return
 
-    graded_rows = []
-    flagged_hits = 0
+    pts_col = "fantasy_points_ppr" if "fantasy_points_ppr" in wk_stats.columns else "fantasy_points"
+    actual_map = {str(r["player_id"]): round(safe_float(r.get(pts_col), 0.0), 1) for _, r in wk_stats.iterrows()}
+
+    graded_rows: List[Dict[str, Any]] = []
     flagged_total = 0
-    fade_hits = 0
-    fade_total = 0
+    flagged_hits = 0
 
-    for p in preds:
-        pid = str(p["player_id"])
+    for pred in locked:
+        pid = str(pred.get("player_id", ""))
         if pid not in actual_map:
             continue
-        actual_ppr = round(float(actual_map[pid]), 2)
-        pos = p["pos"]
-        bar = BREAKOUT_BAR.get(pos, 18.0)
-        v31 = float(p["v31_score"])
-        is_flagged = v31 >= 68.0
-        hit_breakout = actual_ppr >= bar
+        pos = str(pred.get("pos", "WR"))
+        v31 = round(safe_float(pred.get("v31_score"), 0.0), 1)
+        proj_ppr = score_ppr_baseline(pred.get("proj_raw_json", {}))
+        act_ppr = actual_map[pid]
+        abs_err = round(abs(act_ppr - proj_ppr), 2)
+        boom_bar = BOOM_BARS.get(pos, 18.0)
+        hit_boom = bool(act_ppr >= boom_bar)
 
-        if is_flagged:
+        if v31 >= 68.0:
             flagged_total += 1
-            if hit_breakout:
+            if hit_boom:
                 flagged_hits += 1
-        else:
-            fade_total += 1
-            if not hit_breakout:
-                fade_hits += 1
 
         graded_rows.append(
             {
                 "season": season,
-                "week": completed_week,
-                "engine_version": p.get("engine_version", "V3.1"),
+                "week": grade_week,
+                "engine_version": "V3.1",
                 "player_id": pid,
-                "player_name": p["player_name"],
+                "player_name": pred.get("player_name", ""),
                 "pos": pos,
-                "team": p["team"],
-                "opp": p["opp"],
+                "team": pred.get("team", ""),
                 "v31_score": v31,
-                "actual_ppr": actual_ppr,
-                "breakout_bar": bar,
-                "is_flagged": is_flagged,
-                "hit_breakout": hit_breakout,
-                "triggers": p.get("triggers", []),
+                "proj_ppr": proj_ppr,
+                "actual_ppr": act_ppr,
+                "abs_error": abs_err,
+                "hit_boom": hit_boom,
             }
         )
 
-    if graded_rows:
-        headers_upsert = {**headers, "Prefer": "resolution=merge-duplicates"}
-        for i in range(0, len(graded_rows), 100):
-            requests.post(
-                f"{sb_url}/rest/v1/graded_results",
-                headers=headers_upsert,
-                json=graded_rows[i : i + 100],
-                timeout=20,
-            )
+    if not graded_rows:
+        print(f"No overlapping players between locked predictions and Wk {grade_week} actuals.")
+        return
 
+    mae = round(sum(r["abs_error"] for r in graded_rows) / len(graded_rows), 2)
+    hit_rate = round((flagged_hits / flagged_total) * 100.0, 1) if flagged_total else 0.0
     summary = {
-        "season": season,
-        "graded_week": completed_week,
-        "updated_utc": dt.datetime.utcnow().isoformat() + "Z",
-        "total_graded": len(graded_rows),
+        "graded_players": len(graded_rows),
+        "mae": mae,
         "flagged_total": flagged_total,
         "flagged_hits": flagged_hits,
-        "flag_hit_rate_pct": round((flagged_hits / max(1, flagged_total)) * 100.0, 1),
-        "fade_total": fade_total,
-        "fade_hits": fade_hits,
-        "fade_accuracy_pct": round((fade_hits / max(1, fade_total)) * 100.0, 1),
+        "flag_hit_rate_pct": hit_rate,
     }
+    print(
+        f"Week {grade_week} Grade Complete — {len(graded_rows)} players | "
+        f"MAE: {mae} pts | Flag Hit Rate: {hit_rate}% ({flagged_hits}/{flagged_total})."
+    )
 
-    with open(DATA_DIR / "accuracy_report.json", "w", encoding="utf-8") as f:
-        json.dump(summary, f, indent=2)
+    push_graded_results(graded_rows)
+    save_local_grade_summary(season, grade_week, summary, graded_rows)
 
-    print("Tuesday Grade Summary:", json.dumps(summary))
+    # Sweet-spot cadence: recalibrate only on Weeks 6, 12, 18 (or --force-recalibrate)
+    if grade_week in RECALIBRATION_WEEKS or args.force_recalibrate:
+        print(f"Week {grade_week} hits 6-week recalibration checkpoint — running damped shadow recalibration...")
+        history = fetch_rolling_graded_history(season, grade_week, window=6)
+        run_damped_recalibration(season, grade_week, history)
+    else:
+        next_cp = min([w for w in RECALIBRATION_WEEKS if w > grade_week], default=18)
+        print(f"Weekly grade logged. Live V3.1 weights unchanged (next 6-week checkpoint: Week {next_cp}).")
 
 
 if __name__ == "__main__":
