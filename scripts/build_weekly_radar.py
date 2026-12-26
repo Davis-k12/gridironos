@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
 GridironOS V6.1 — Automated Full-League Breakout Radar Pipeline
-Pulls live NFL data for all 32 teams via nflreadpy (~350-450 active QB/RB/WR/TE),
-computes V3.1 Breakout Radar inputs matching index.html's exact schema
-(WOPR, TPRR %, xFP/FPOE, Snap Deltas, 70/30 Role Takeover, Cross-Position Vacancy,
-Vegas Implied Totals, Def Funnels, and Monte Carlo raw baselines), and writes:
-  - data/weekly_radar.json        (consumed automatically by index.html)
+Pulls live NFL data for all 32 teams via nflreadpy (~300-450 active QB/RB/WR/TE),
+computes V3.1 Breakout Radar inputs (WOPR, TPRR, xFP/FPOE, Snap Deltas,
+70/30 Role Takeover, Cross-Position Slot Vacancy, Vegas Implied Totals, Def Funnels),
+and writes:
+  - data/weekly_radar.json        (100% schema-aligned with index.html V6.1)
   - data/sleeper_players_min.json (lightweight active player ID map)
 Optionally locks immutable pre-kickoff snapshots into Supabase (Zero PII).
 """
@@ -45,7 +45,7 @@ def safe_int(val: Any, default: int = 0) -> int:
 
 
 def compute_team_vegas_and_opponents(schedules: pd.DataFrame, target_week: int) -> Dict[str, Dict[str, Any]]:
-    """Extract Week N opponent, game day/slate, and Vegas implied team totals."""
+    """Extract Week N opponent, game day/slate ('thufri' or 'satmon'), and Vegas implied totals."""
     wk_games = schedules[schedules["week"] == target_week].copy()
     mapping: Dict[str, Dict[str, Any]] = {}
 
@@ -56,6 +56,7 @@ def compute_team_vegas_and_opponents(schedules: pd.DataFrame, target_week: int) 
             continue
 
         total = safe_float(g.get("total_line"), 44.5)
+        # In nflverse schedules, spread_line > 0 means home is favored by spread_line
         spread = safe_float(g.get("spread_line"), 0.0)
         home_imp = round(float(np.clip((total + spread) / 2.0, 12.0, 36.0)), 1)
         away_imp = round(float(np.clip((total - spread) / 2.0, 12.0, 36.0)), 1)
@@ -63,12 +64,12 @@ def compute_team_vegas_and_opponents(schedules: pd.DataFrame, target_week: int) 
         weekday = str(g.get("weekday", "") or "")
         gameday = str(g.get("gameday", "") or "")
         gametime = str(g.get("gametime", "") or "")
-        # Exact slate tokens expected by index.html: "thufri" or "satmon"
+        # Exact keys expected by index.html slateFilter ("thufri" vs "satmon")
         slate = "thufri" if weekday in ("Thursday", "Friday") else "satmon"
 
         mapping[home] = {
             "opp_team": away,
-            "opp": f"vs {away}",
+            "opp_label": f"vs {away}",
             "home_away": "vs",
             "implied": home_imp,
             "ou": round(total, 1),
@@ -77,7 +78,7 @@ def compute_team_vegas_and_opponents(schedules: pd.DataFrame, target_week: int) 
         }
         mapping[away] = {
             "opp_team": home,
-            "opp": f"@ {home}",
+            "opp_label": f"@ {home}",
             "home_away": "@",
             "implied": away_imp,
             "ou": round(total, 1),
@@ -177,32 +178,84 @@ def compute_injury_vacancies(
         elif pos == "WR" and u.get("s_tp", 0.0) >= 14.0:
             boost = min(11.0, round(u["s_tp"] * 0.45 * w, 1))
             team_entry["WR"] = min(11.5, round(team_entry["WR"] + boost, 1))
-            team_entry["CROSS_SLOT"] = min(8.0, round(team_entry["CROSS_SLOT"] + boost * 0.55, 1))
+            team_entry["CROSS_SLOT"] = min(8.0, round(team_entry["CROSS_SLOT"] + round(boost * 0.55, 1), 1))
             team_entry["notes"].append(f"{pname} ({st})")
         elif pos == "TE" and u.get("s_tp", 0.0) >= 13.0:
             boost = min(9.0, round(u["s_tp"] * 0.45 * w, 1))
             team_entry["TE"] = min(9.5, round(team_entry["TE"] + boost, 1))
-            team_entry["CROSS_SLOT"] = min(8.0, round(team_entry["CROSS_SLOT"] + boost * 0.85, 1))
+            team_entry["CROSS_SLOT"] = min(8.0, round(team_entry["CROSS_SLOT"] + round(boost * 0.85, 1), 1))
             team_entry["notes"].append(f"TE {pname} ({st})")
 
     return vac_map
 
 
-def compute_v31_exact(rec: Dict[str, Any]) -> Dict[str, Any]:
-    """Exact 1-to-1 mirror of computeV31(p) in index.html."""
-    tags: List[str] = []
-    eff_mod = float(rec["mod"])
+def compute_base_and_v31(rec: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Computes:
+      - mod: raw matchup modifier (before Slot CB Immunity)
+      - baseV30: clean V3.0 base score (before Rules 1-6, vac, cross_vac, mod)
+      - v31Score & triggers: exact 1-to-1 mirror of index.html's computeV31(p)
+    """
+    pos = rec["pos"]
+    fm = (16.5 - rec["defRk"]) * 0.55
+    vm = float(np.clip((rec["implied"] - 22.0) * 0.55, -4.0, 4.8))
+    mod = round(fm + vm + rec["align"], 1)
 
-    # Rule 6c: Slot CB Immunity
-    if rec["pos"] == "WR" and rec["slot"] and eff_mod < 0:
-        eff_mod = eff_mod * 0.5
+    # Clean V3.0 base (no double-counting with index.html Rules 1-6)
+    if pos == "QB":
+        fpoe = rec["s_ppg"] - rec["s_xfp"]
+        rush_spike = max(0.0, (rec["w15_ry"] - rec["r_ypg"]) / 8.0) + max(0.0, (rec["w15_ra"] - 3.0) * 1.2)
+        base_v30 = (
+            38.0
+            + 0.34 * rec["r_ypg"]
+            + 1.55 * rush_spike
+            + 0.32 * max(0.0, rec["w15_pa"] - 24.0)
+            + 2.3 * max(0.0, -fpoe)
+            + 0.9 * max(0.0, 18.0 - rec["w15_ppr"]) * (1.0 if rec["w15_pa"] >= 30 else 0.3)
+        )
+    elif pos == "RB":
+        s_fpoe = rec["s_ppg"] - rec["s_xfp"]
+        w15_fpoe = rec["w15_ppr"] - (0.72 * rec["w15_c"] + 1.55 * rec["w15_t"])
+        delta = max(0.0, rec["w15_snap"] - rec["p3_snap"])
+        lag = 2.6 * max(0.0, -s_fpoe) + 1.35 * max(0.0, -w15_fpoe)
+        base_v30 = (
+            22.0
+            + 0.25 * rec["w15_snap"]
+            + 0.45 * min(delta, 30.0)
+            + 0.95 * rec["s_xfp"]
+            + 1.45 * rec["w15_t"]
+            + lag
+        )
+    else:
+        s_fpoe = rec["s_ppg"] - rec["s_xfp"]
+        mult = 1.85 if pos == "WR" else 1.65
+        w15_fpoe = rec["w15_ppr"] - rec["w15_t"] * mult
+        eff_tp = 0.65 * max(rec["s_tp"], rec["p3_tp"]) + 0.35 * rec["w15_tp"]
+        delta = max(0.0, rec["w15_tp"] - rec["p3_tp"])
+        base_v30 = (
+            (17.0 if pos == "WR" else 18.0)
+            + (30.0 if pos == "WR" else 28.0) * rec["wopr"]
+            + 0.38 * eff_tp
+            + 0.55 * delta
+            + 0.90 * max(rec["w15_t"], eff_tp * 0.32)
+            + 3.0 * max(0.0, -s_fpoe)
+            + 1.10 * max(0.0, -w15_fpoe)
+        )
+
+    base_v30 = round(max(20.0, base_v30), 1)
+
+    # Apply Rules 1-6 identically to index.html computeV31(p)
+    tags: List[str] = []
+    eff_mod = mod
+    if pos == "WR" and rec["slot"] and mod < 0:
+        eff_mod = mod * 0.5
         tags.append("Slot CB Immunity")
 
-    raw = float(rec["baseV30"]) + float(rec["vac"]) + eff_mod
+    raw_score = base_v30 + rec["vac"] + eff_mod
 
     # Rule 1: Bounce-Back Guard
     if rec["tprr_s"] >= 22.0 and rec["s_ppg"] > 0 and rec["w15_ppr"] < rec["s_ppg"] * 0.5 and eff_mod >= 6.0:
-        raw += 8.5
+        raw_score += 8.5
         tags.append("Bounce-Back Guard +8.5")
 
     # Rule 2: TPRR Surge (up to +12.0)
@@ -210,40 +263,74 @@ def compute_v31_exact(rec: Dict[str, Any]) -> Dict[str, Any]:
     if rec["tprr_15"] >= 26.0 or tprr_delta >= 5.0:
         tprr_boost = min(12.0, round(max(0.0, rec["tprr_15"] - 24.0) * 1.15 + max(0.0, tprr_delta) * 0.45, 1))
         if tprr_boost > 0:
-            raw += tprr_boost
+            raw_score += tprr_boost
             tags.append(f"TPRR {rec['tprr_15']}% +{tprr_boost}")
 
     # Rule 3: Late-Season Role Takeover (70/30 Override)
     if rec["s_tp"] > 0 and rec["l2_tp"] >= 16.0 and (rec["l2_tp"] / rec["s_tp"]) >= 1.55:
         rt_boost = round(min(9.5, (rec["l2_wopr"] - rec["wopr"]) * 22.0 + 3.0), 1)
-        raw += max(4.5, rt_boost)
+        raw_score += max(4.5, rt_boost)
         tags.append("Role Takeover 70/30")
 
     # Rule 4: Cross-Position Slot/Seam Vacancy
     if rec["cross_vac"] > 0:
-        raw += float(rec["cross_vac"])
+        raw_score += rec["cross_vac"]
         tags.append(f"Cross-Pos Vac +{rec['cross_vac']}")
 
-    # Rule 5: WR Designed Rushing / Gadget Touch Bonus + Multi-Week Momentum
-    if rec["pos"] == "WR" and rec["l3_car"] >= 2:
+    # Rule 5: WR Designed Rushing + Multi-Week Consecutive Momentum
+    if pos == "WR" and rec["l3_car"] >= 2:
         rush_bonus = round(min(5.0, rec["l3_car"] * 2.2), 1)
-        raw += rush_bonus
+        raw_score += rush_bonus
         tags.append(f"WR Rush +{rush_bonus}")
     if rec["consec_rising"] >= 2:
-        raw += 4.5
+        raw_score += 4.5
         tags.append("Momentum +4.5")
 
-    # Rule 6a & 6b: Elite Rush Ceiling Floor (QB) & Alpha WOPR Floor
-    if rec["pos"] == "QB" and rec["r_ypg"] >= 28.0 and rec["s_ppg"] >= 21.0:
-        raw += 7.5
+    # Rule 6a & 6b: Elite Rush Floor (QB) & Alpha WOPR Floor
+    if pos == "QB" and rec["r_ypg"] >= 28.0 and rec["s_ppg"] >= 21.0:
+        raw_score += 7.5
         tags.append("Elite Rush Floor +7.5")
     if rec["wopr"] >= 0.72:
-        raw += 6.0
+        raw_score += 6.0
         tags.append("Alpha WOPR +6.0")
 
-    capped = max(25.0, raw) if raw <= 88.0 else 88.0 + 10.5 * math.tanh((raw - 88.0) / 14.0)
+    capped = max(25.0, raw_score) if raw_score <= 88.0 else 88.0 + 10.5 * math.tanh((raw_score - 88.0) / 14.0)
     final_score = min(99.0, round(capped, 1))
-    return {"v31Score": final_score, "triggers": tags}
+
+    return {
+        "baseV30": base_v30,
+        "mod": mod,
+        "v31Score": final_score,
+        "triggers": tags,
+    }
+
+
+def make_raw_line(
+    py: float = 0.0, ptd: float = 0.0, pc: float = 0.0, pi: float = 0.0, p40: float = 0.0,
+    ry: float = 0.0, rtd: float = 0.0, ra: float = 0.0, r40: float = 0.0,
+    re: float = 0.0, rcy: float = 0.0, rct: float = 0.0, c40: float = 0.0,
+    fm: float = 0.08,
+) -> Dict[str, float]:
+    """Build complete 17-key raw projection object matching index.html's mkRaw/scoreRawLine."""
+    return {
+        "py": round(max(0.0, py), 1),
+        "ptd": round(max(0.0, ptd), 2),
+        "pc": round(max(0.0, pc), 1),
+        "pfd": round(max(0.0, py) / 21.0, 1),
+        "pi": round(max(0.0, pi), 2),
+        "p40": round(max(0.0, p40), 2),
+        "ry": round(max(0.0, ry), 1),
+        "rtd": round(max(0.0, rtd), 2),
+        "ra": round(max(0.0, ra), 1),
+        "rfd": round(max(0.0, ry) / 17.0, 1),
+        "r40": round(max(0.0, r40), 2),
+        "re": round(max(0.0, re), 1),
+        "rcy": round(max(0.0, rcy), 1),
+        "rct": round(max(0.0, rct), 2),
+        "rcfd": round(max(0.0, re) * 0.56, 1),
+        "c40": round(max(0.0, c40), 2),
+        "fm": round(max(0.0, fm), 2),
+    }
 
 
 def build_sleeper_min_cache() -> Dict[str, str]:
@@ -296,6 +383,7 @@ def supabase_headers(sb_key: str, extra: Optional[Dict[str, str]] = None) -> Dic
         "Content-Type": "application/json",
         "User-Agent": "GridironOS-Pipeline/6.1",
     }
+    # New sb_secret_... keys are NOT JWTs and must ONLY be sent on the apikey header.
     if not sb_key.startswith("sb_"):
         headers["Authorization"] = f"Bearer {sb_key}"
     if extra:
@@ -323,7 +411,7 @@ def push_locked_predictions_to_supabase(season: int, week: int, players: List[Di
                 "player_name": p["name"],
                 "pos": p["pos"],
                 "team": p["team"],
-                "opp": p.get("opp_team") or p["opp"],
+                "opp": p.get("opp_team", p["opp"]),
                 "v31_score": p["v31Score"],
                 "tier": p["tier"],
                 "proj_raw_json": p["raw"],
@@ -376,7 +464,7 @@ def main() -> None:
 
     name_to_sleeper = build_sleeper_min_cache()
 
-    pstats = nfl.load_player_stats(seasons=[season], summary_level="week").to_pandas()
+    pstats_all = nfl.load_player_stats(seasons=[season], summary_level="week").to_pandas()
     schedules = nfl.load_schedules(seasons=[season]).to_pandas()
     try:
         snaps = nfl.load_snap_counts(seasons=[season]).to_pandas()
@@ -387,9 +475,10 @@ def main() -> None:
     except Exception:
         injuries = pd.DataFrame()
 
-    pstats = pstats[
-        (pstats["week"] <= max_completed_week)
-        & (pstats["position"].isin(["QB", "RB", "WR", "TE"]))
+    # Keep regular-season completed weeks strictly <= max_completed_week (blind test integrity)
+    pstats = pstats_all[
+        (pstats_all["week"] <= max_completed_week)
+        & (pstats_all["position"].isin(["QB", "RB", "WR", "TE"]))
     ].copy()
 
     if pstats.empty:
@@ -400,8 +489,23 @@ def main() -> None:
     name_col = "player_display_name" if "player_display_name" in pstats.columns else "player_name"
 
     vegas_map = compute_team_vegas_and_opponents(schedules, target_week)
+
+    # Read-only lookup of completed target_week Thu/Fri actuals (never fed into V3.1 model inputs)
+    thufri_actuals: Dict[str, float] = {}
+    wk_actual_rows = pstats_all[
+        (pstats_all["week"] == target_week)
+        & (pstats_all["position"].isin(["QB", "RB", "WR", "TE"]))
+    ]
+    if not wk_actual_rows.empty:
+        for _, arow in wk_actual_rows.iterrows():
+            ateam = str(arow.get(team_col, "") or "").upper()
+            if vegas_map.get(ateam, {}).get("slate") == "thufri":
+                apid = str(arow.get("player_id", "") or "")
+                if apid:
+                    thufri_actuals[apid] = round(safe_float(arow.get(pts_col), 0.0), 1)
     def_ranks = compute_def_funnel_ranks(pstats, max_completed_week)
 
+    # Team weekly targets for true target share
     team_wk_tgts = pstats.groupby([team_col, "week"], as_index=False)["targets"].sum().rename(columns={"targets": "team_targets"})
     pstats = pstats.merge(team_wk_tgts, on=[team_col, "week"], how="left")
     pstats["calc_tgt_share"] = np.where(
@@ -410,6 +514,7 @@ def main() -> None:
         0.0,
     )
 
+    # Merge snap counts by player name + team + week
     if not snaps.empty and "offense_pct" in snaps.columns:
         snaps_clean = snaps[["player", "team", "week", "offense_snaps", "offense_pct"]].copy()
         snaps_clean["norm_name"] = snaps_clean["player"].astype(str).str.lower().str.replace(r"[^a-z0-9]", "", regex=True)
@@ -428,13 +533,13 @@ def main() -> None:
         pstats["offense_snaps"] = 0.0
         pstats["offense_pct"] = 0.0
 
+    # Build per-player aggregates for injury vacancy lookup first
     season_summary_rows = []
     for pid, grp in pstats.groupby("player_id"):
         grp = grp.sort_values("week")
         last_row = grp.iloc[-1]
         pos = str(last_row["position"])
         team = str(last_row[team_col]).upper()
-        games = len(grp)
         car_pg = safe_float(grp["carries"].mean())
         tgt_pg = safe_float(grp["targets"].mean())
         season_summary_rows.append(
@@ -445,12 +550,13 @@ def main() -> None:
                 "team": team,
                 "s_tp": safe_float(grp["calc_tgt_share"].mean()),
                 "s_xfp_g": round(0.72 * car_pg + 1.55 * tgt_pg, 2),
-                "games": games,
+                "games": len(grp),
             }
         )
     season_agg_df = pd.DataFrame(season_summary_rows)
     vac_map = compute_injury_vacancies(injuries, season_agg_df, target_week)
 
+    # Identify currently OUT players so we don't flag injured-out players as breakouts
     out_ids = set()
     if not injuries.empty:
         wk_inj = injuries[injuries["week"] == target_week]
@@ -458,7 +564,11 @@ def main() -> None:
             wk_inj = injuries[injuries["week"] == injuries["week"].max()]
         st_col = "report_status" if "report_status" in wk_inj.columns else "status"
         id_col = "gsis_id" if "gsis_id" in wk_inj.columns else "player_id"
-        out_ids = set(wk_inj[wk_inj[st_col].isin(["Out", "OUT"])][id_col].dropna().astype(str))
+        out_ids = set(
+            wk_inj[wk_inj[st_col].isin(["Out", "OUT", "IR", "Injured Reserve", "PUP", "Suspended"])][id_col]
+            .dropna()
+            .astype(str)
+        )
 
     radar_players: List[Dict[str, Any]] = []
 
@@ -473,22 +583,19 @@ def main() -> None:
         if str(pid) in out_ids:
             continue
 
-        recent3 = grp[grp["week"] >= max(1, max_completed_week - 2)]
-        if recent3.empty:
+        # Season-wide activity floor (includes players returning from 3+ week IR/injury absences)
+        season_touches = safe_float(grp["carries"].sum()) + safe_float(grp["targets"].sum()) + safe_float(grp["attempts"].sum())
+        season_snaps = safe_float(grp["offense_snaps"].sum())
+        if pos == "QB" and safe_float(grp["attempts"].sum()) < 15:
             continue
-        rec_touches = safe_float(recent3["carries"].sum()) + safe_float(recent3["targets"].sum()) + safe_float(recent3["attempts"].sum())
-        rec_snaps = safe_float(recent3["offense_snaps"].sum())
-        if pos == "QB" and safe_float(recent3["attempts"].sum()) < 15:
-            continue
-        if pos in ("RB", "WR", "TE") and rec_touches < 4 and rec_snaps < 25:
+        if pos in ("RB", "WR", "TE") and season_touches < 4 and season_snaps < 25:
             continue
 
         vg = vegas_map[team]
         opp_team = vg["opp_team"]
-        opp_str = vg["opp"]
+        opp_label = vg["opp_label"]
         def_rk = def_ranks.get(opp_team, {}).get(pos, 16)
-        imp = vg["implied"]
-        align = 2.0 if def_rk <= 8 else (1.0 if def_rk <= 14 else 0.0)
+        implied = vg["implied"]
 
         l1 = grp.iloc[-1]
         l2 = grp.tail(2)
@@ -498,19 +605,25 @@ def main() -> None:
         s_ppg = round(safe_float(grp[pts_col].mean()), 1)
         w15_ppr = round(safe_float(l1[pts_col]), 1)
 
-        wopr_s = round(safe_float(grp["wopr"].mean()) if "wopr" in grp.columns else safe_float(grp["calc_tgt_share"].mean()) / 40.0, 2)
-        wopr_l2 = round(safe_float(l2["wopr"].mean()) if "wopr" in l2.columns else safe_float(l2["calc_tgt_share"].mean()) / 40.0, 2)
-        s_tp = round(safe_float(grp["calc_tgt_share"].mean()), 1)
-        p3_tp = round(safe_float(p3["calc_tgt_share"].mean()), 1)
-        w15_tp = round(safe_float(l1["calc_tgt_share"]), 1)
-        l2_tp = round(safe_float(l2["calc_tgt_share"].mean()), 1)
-
+        # Opportunity & efficiency metrics (0-1 for WOPR, 0-100% for target shares and TPRR)
         if pos == "QB":
-            tprr_s_pct = 0.0
-            tprr_15_pct = 0.0
             wopr_s = 0.0
             wopr_l2 = 0.0
+            s_tp = 0.0
+            p3_tp = 0.0
+            w15_tp = 0.0
+            l2_tp = 0.0
+            tprr_s_pct = 0.0
+            tprr_15_pct = 0.0
         else:
+            wopr_s = round(float(np.clip(safe_float(grp["wopr"].mean()) if "wopr" in grp.columns else safe_float(grp["calc_tgt_share"].mean()) / 40.0, 0.0, 1.2)), 2)
+            wopr_l2 = round(float(np.clip(safe_float(l2["wopr"].mean()) if "wopr" in l2.columns else safe_float(l2["calc_tgt_share"].mean()) / 40.0, 0.0, 1.2)), 2)
+            s_tp = round(safe_float(grp["calc_tgt_share"].mean()), 1)
+            p3_tp = round(safe_float(p3["calc_tgt_share"].mean()), 1)
+            w15_tp = round(safe_float(l1["calc_tgt_share"]), 1)
+            l2_tp = round(safe_float(l2["calc_tgt_share"].mean()), 1)
+
+            # Estimate routes run (~54-56% of offensive snaps) -> TPRR as percentage (e.g., 24.5)
             est_routes_s = max(12.0, safe_float(grp["offense_snaps"].sum()) * 0.54)
             est_routes_l1 = max(8.0, safe_float(l1["offense_snaps"]) * 0.56)
             tprr_s_pct = round(float(np.clip((safe_float(grp["targets"].sum()) / est_routes_s) * 100.0, 5.0, 42.0)), 1)
@@ -520,12 +633,12 @@ def main() -> None:
         tgt_pg = safe_float(grp["targets"].mean())
         air_pg = safe_float(grp["receiving_air_yards"].mean()) if "receiving_air_yards" in grp.columns else tgt_pg * 9.0
         r_ypg = round(safe_float(grp["rushing_yards"].mean()), 1)
+        w15_pa = safe_int(l1["attempts"])
         w15_ra = safe_int(l1["carries"])
         w15_ry = safe_int(l1["rushing_yards"])
-        w15_pa = safe_int(l1["attempts"])
         w15_t = safe_int(l1["targets"])
-        w15_c = safe_int(l1["carries"])
 
+        # Unified s_xfp across all 4 positions so FPOE = s_ppg - s_xfp is always clean
         if pos == "QB":
             s_xfp = round(13.0 + 0.16 * r_ypg + 0.11 * max(0.0, safe_float(grp["attempts"].mean()) - 25.0), 1)
         elif pos == "RB":
@@ -535,116 +648,81 @@ def main() -> None:
 
         w15_snap = round(safe_float(l1["offense_pct"]) * 100.0, 1)
         p3_snap = round(safe_float(p3["offense_pct"].mean()) * 100.0, 1)
-        if w15_snap <= 0:
-            w15_snap = min(95.0, round(w15_c * 3.0 + w15_t * 5.5, 1)) if pos != "QB" else 100.0
-        if p3_snap <= 0:
-            p3_snap = w15_snap
+        if pos == "QB":
+            w15_snap = w15_snap if w15_snap > 0 else 100.0
+            p3_snap = p3_snap if p3_snap > 0 else 100.0
+        else:
+            if w15_snap <= 0:
+                w15_snap = min(95.0, round(safe_float(l1["carries"]) * 3.0 + safe_float(l1["targets"]) * 5.5, 1))
+            if p3_snap <= 0:
+                p3_snap = w15_snap
 
         adot = safe_float(grp["receiving_air_yards"].sum()) / max(1.0, safe_float(grp["targets"].sum())) if "receiving_air_yards" in grp.columns else 9.0
-        is_slot = bool((pos == "WR" and adot <= 8.5 and tgt_pg >= 3.0) or (pos == "TE" and tgt_pg >= 4.0))
+        is_slot = bool(pos == "WR" and adot <= 8.5 and tgt_pg >= 3.0)
 
-        l3_car_total = safe_int(l3["carries"].sum())
+        # Total carries in last 3 games (matches index.html Rule 5: WR l3_car >= 2)
+        l3_car = safe_int(l3["carries"].sum())
+
+        # Count consecutive rising opportunity weeks (0, 1, 2, or 3)
         consec_rising = 0
-        if len(l3) >= 3:
+        if len(l3) >= 2:
             if pos in ("WR", "TE"):
                 vals = l3["targets"].fillna(0).tolist()
-                if vals[2] > vals[1] > vals[0] and vals[2] >= 5:
+                if len(vals) >= 3 and vals[-1] >= vals[-2] > vals[-3] and vals[-1] >= 5:
                     consec_rising = 2
-                elif vals[2] > vals[1] and vals[2] >= 5:
+                elif vals[-1] > vals[-2] and vals[-1] >= 5:
                     consec_rising = 1
             elif pos == "RB":
                 vals = (l3["carries"].fillna(0) + l3["targets"].fillna(0)).tolist()
-                if vals[2] > vals[1] > vals[0] and vals[2] >= 12:
+                if len(vals) >= 3 and vals[-1] >= vals[-2] > vals[-3] and vals[-1] >= 12:
                     consec_rising = 2
-                elif vals[2] > vals[1] and vals[2] >= 10:
+                elif vals[-1] > vals[-2] and vals[-1] >= 12:
                     consec_rising = 1
 
         team_vac = vac_map.get(team, {"RB": 0.0, "WR": 0.0, "TE": 0.0, "CROSS_SLOT": 0.0, "notes": []})
         vac_val = float(team_vac.get(pos, 0.0)) if pos in ("RB", "WR", "TE") else 0.0
         cross_vac_val = float(team_vac.get("CROSS_SLOT", 0.0)) if (pos == "WR" and is_slot) else 0.0
 
-        fm = (16.5 - def_rk) * 0.55
-        vm = float(np.clip((imp - 22.0) * 0.55, -4.0, 4.8))
-        mod_val = round(fm + vm + align, 1)
-
+        # Project 17-key raw stat baseline for client-side 2,000-trial Monte Carlo
+        matchup_scale = 1.0 + (16.5 - def_rk) * 0.008 + (implied - 22.0) * 0.012
         if pos == "QB":
-            fpoe_qb = s_ppg - s_xfp
-            rush_spike = max(0.0, (w15_ry - r_ypg) / 8.0) + max(0.0, (w15_ra - 3.0) * 1.2)
-            base_v30 = (
-                38.0
-                + 0.34 * r_ypg
-                + 1.55 * rush_spike
-                + 0.32 * max(0.0, w15_pa - 24.0)
-                + 2.3 * max(0.0, -fpoe_qb)
-                + 0.9 * max(0.0, 18.0 - w15_ppr) * (1.0 if w15_pa >= 30 else 0.3)
+            raw = make_raw_line(
+                py=max(140.0, safe_float(l3["passing_yards"].mean()) * matchup_scale),
+                ptd=max(0.6, safe_float(grp["passing_tds"].mean()) * matchup_scale),
+                pc=max(12.0, safe_float(l3["completions"].mean()) * matchup_scale),
+                pi=max(0.25, safe_float(grp["passing_interceptions"].mean()) if "passing_interceptions" in grp.columns else 0.65),
+                p40=0.45,
+                ry=max(0.0, safe_float(l3["rushing_yards"].mean())),
+                rtd=max(0.05, safe_float(grp["rushing_tds"].mean())),
+                ra=max(0.5, safe_float(l3["carries"].mean())),
+                r40=0.14 if r_ypg >= 25.0 else 0.03,
+                fm=0.12,
             )
-        elif pos == "RB":
-            s_fpoe = s_ppg - s_xfp
-            w15_fpoe = w15_ppr - (0.72 * w15_c + 1.55 * w15_t)
-            delta = max(0.0, w15_snap - p3_snap)
-            lag = 2.6 * max(0.0, -s_fpoe) + 1.35 * max(0.0, -w15_fpoe)
-            base_v30 = 22.0 + 0.25 * w15_snap + 0.45 * min(delta, 30.0) + 0.95 * s_xfp + 1.45 * w15_t + lag
-        else:
-            s_fpoe = s_ppg - s_xfp
-            mult = 1.85 if pos == "WR" else 1.65
-            w15_fpoe = w15_ppr - w15_t * mult
-            eff_tp = 0.65 * max(s_tp, p3_tp) + 0.35 * w15_tp
-            delta = max(0.0, w15_tp - p3_tp)
-            base_v30 = (
-                (17.0 if pos == "WR" else 18.0)
-                + (30.0 if pos == "WR" else 28.0) * wopr_s
-                + 0.38 * eff_tp
-                + 0.55 * delta
-                + 0.90 * max(w15_t, eff_tp * 0.32)
-                + 3.0 * max(0.0, -s_fpoe)
-                + 1.10 * max(0.0, -w15_fpoe)
-            )
-        base_v30 = round(base_v30, 1)
-
-        matchup_scale = 1.0 + (16.5 - def_rk) * 0.008 + (imp - 22.0) * 0.012
-        if pos == "QB":
-            py = round(max(130.0, safe_float(l3["passing_yards"].mean()) * matchup_scale), 1)
-            pc = round(max(11.0, safe_float(l3["completions"].mean()) * matchup_scale), 1)
-            ptd = round(max(0.6, safe_float(grp["passing_tds"].mean()) * matchup_scale), 2)
-            pi = round(max(0.25, safe_float(grp["passing_interceptions"].mean()) if "passing_interceptions" in grp.columns else 0.65), 2)
-            ry = round(max(0.0, safe_float(l3["rushing_yards"].mean())), 1)
-            ra = round(max(0.5, safe_float(l3["carries"].mean())), 1)
-            rtd = round(max(0.04, safe_float(grp["rushing_tds"].mean())), 2)
-            raw = {
-                "py": py, "ptd": ptd, "pc": pc, "pfd": round(py / 21.0, 1), "pi": pi, "p40": 0.42,
-                "ry": ry, "rtd": rtd, "ra": ra, "rfd": round(ry / 17.0, 1), "r40": 0.12 if r_ypg >= 25 else 0.04,
-                "re": 0.0, "rcy": 0.0, "rct": 0.0, "rcfd": 0.0, "c40": 0.0,
-                "fm": 0.14,
-            }
         elif pos == "RB":
             vac_mult = 1.0 + min(0.35, vac_val / 40.0)
-            ra = round(max(1.5, safe_float(l3["carries"].mean()) * vac_mult), 1)
-            ry = round(max(6.0, safe_float(l3["rushing_yards"].mean()) * vac_mult * matchup_scale), 1)
-            rtd = round(max(0.06, (safe_float(grp["rushing_tds"].mean()) + 0.08) * vac_mult * matchup_scale), 2)
-            re_val = round(max(0.3, safe_float(l3["receptions"].mean()) * vac_mult), 1)
-            rcy = round(max(2.0, safe_float(l3["receiving_yards"].mean()) * vac_mult), 1)
-            rct = round(max(0.02, safe_float(grp["receiving_tds"].mean()) + 0.03), 2)
-            raw = {
-                "py": 0.0, "ptd": 0.0, "pc": 0.0, "pfd": 0.0, "pi": 0.0, "p40": 0.0,
-                "ry": ry, "rtd": rtd, "ra": ra, "rfd": round(ry / 17.0, 1), "r40": 0.22 if ry >= 65 else 0.10,
-                "re": re_val, "rcy": rcy, "rct": rct, "rcfd": round(re_val * 0.50, 1), "c40": 0.10,
-                "fm": 0.08,
-            }
+            raw = make_raw_line(
+                ra=max(2.0, safe_float(l3["carries"].mean()) * vac_mult),
+                ry=max(8.0, safe_float(l3["rushing_yards"].mean()) * vac_mult * matchup_scale),
+                rtd=max(0.08, (safe_float(grp["rushing_tds"].mean()) + 0.10) * vac_mult * matchup_scale),
+                r40=0.20,
+                re=max(0.4, safe_float(l3["receptions"].mean()) * vac_mult),
+                rcy=max(3.0, safe_float(l3["receiving_yards"].mean()) * vac_mult),
+                rct=max(0.03, safe_float(grp["receiving_tds"].mean()) + 0.03),
+                c40=0.10,
+                fm=0.08,
+            )
         else:
             vac_mult = 1.0 + min(0.28, (vac_val + cross_vac_val) / 38.0)
-            re_val = round(max(0.8, safe_float(l3["receptions"].mean()) * vac_mult * matchup_scale), 1)
-            rcy = round(max(10.0, safe_float(l3["receiving_yards"].mean()) * vac_mult * matchup_scale), 1)
-            rct = round(max(0.06, (safe_float(grp["receiving_tds"].mean()) + 0.06) * vac_mult * matchup_scale), 2)
-            ra = round(safe_float(l3["carries"].mean()), 1)
-            ry = round(safe_float(l3["rushing_yards"].mean()), 1)
-            rtd = round(safe_float(grp["rushing_tds"].mean()), 2)
-            raw = {
-                "py": 0.0, "ptd": 0.0, "pc": 0.0, "pfd": 0.0, "pi": 0.0, "p40": 0.0,
-                "ry": ry, "rtd": rtd, "ra": ra, "rfd": round(ry / 17.0, 1), "r40": 0.04 if ra >= 1 else 0.0,
-                "re": re_val, "rcy": rcy, "rct": rct, "rcfd": round(re_val * 0.56, 1),
-                "c40": round(float(np.clip(adot / 45.0, 0.10, 0.42)), 2),
-                "fm": 0.05,
-            }
+            raw = make_raw_line(
+                re=max(1.2, safe_float(l3["receptions"].mean()) * vac_mult * matchup_scale),
+                rcy=max(14.0, safe_float(l3["receiving_yards"].mean()) * vac_mult * matchup_scale),
+                rct=max(0.10, (safe_float(grp["receiving_tds"].mean()) + 0.08) * vac_mult * matchup_scale),
+                ra=safe_float(l3["carries"].mean()),
+                ry=safe_float(l3["rushing_yards"].mean()),
+                rtd=safe_float(grp["rushing_tds"].mean()),
+                c40=float(np.clip(adot / 42.0, 0.10, 0.42)),
+                fm=0.06,
+            )
 
         tier = "Stud" if s_ppg >= (20.5 if pos == "QB" else 17.5 if pos in ("RB", "WR") else 13.5) else (
             "Starter" if s_ppg >= (16.5 if pos == "QB" else 12.5 if pos in ("RB", "WR") else 9.5) else "Sleeper"
@@ -657,11 +735,18 @@ def main() -> None:
             "name": name,
             "pos": pos,
             "team": team,
-            "opp": opp_str,
+            "opp": opp_label,
             "opp_team": opp_team,
+            "game": f"{opp_label} ({vg['kickoff']})",
             "slate": vg["slate"],
             "loc": "FA",
             "tier": tier,
+            "defRk": def_rk,
+            "implied": implied,
+            "align": 2.0 if def_rk <= 8 else (1.0 if def_rk <= 14 else 0.0),
+            "slot": is_slot,
+            "vac": round(vac_val, 1),
+            "cross_vac": round(cross_vac_val, 1),
             "wopr": wopr_s,
             "l2_wopr": wopr_l2,
             "s_tp": s_tp,
@@ -674,9 +759,7 @@ def main() -> None:
             "s_xfp": s_xfp,
             "w15_ppr": w15_ppr,
             "w15_t": w15_t,
-            "vac": round(vac_val, 1),
-            "cross_vac": round(cross_vac_val, 1),
-            "l3_car": l3_car_total,
+            "l3_car": l3_car,
             "consec_rising": consec_rising,
             "r_ypg": r_ypg,
             "w15_ra": w15_ra,
@@ -684,18 +767,16 @@ def main() -> None:
             "w15_pa": w15_pa,
             "p3_snap": p3_snap,
             "w15_snap": w15_snap,
-            "w15_c": w15_c,
-            "defRk": def_rk,
-            "implied": imp,
-            "align": align,
-            "slot": is_slot,
-            "baseV30": base_v30,
-            "mod": mod_val,
+            "w15_c": w15_ra,
             "raw": raw,
+            "note": f"Thru Wk {max_completed_week} | {opp_label} (#{def_rk} {pos} Def, {implied} Imp)"
+            + (f" | Inj: {', '.join(team_vac['notes'][:2])}" if team_vac.get("notes") else ""),
         }
 
-        scored = compute_v31_exact(record)
+        scored = compute_base_and_v31(record)
         record.update(scored)
+        if vg["slate"] == "thufri" and str(pid) in thufri_actuals:
+            record["actualThuFri"] = thufri_actuals[str(pid)]
         radar_players.append(record)
 
     radar_players.sort(key=lambda x: x["v31Score"], reverse=True)
