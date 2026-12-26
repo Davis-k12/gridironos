@@ -570,6 +570,7 @@
       var KEY_ACTUALS = "gridiron_v6_actuals";
       var KEY_LOCS = "gridiron_v6_locs";
       var KEY_TELEMETRY = "gridiron_v6_telemetry";
+      var KEY_LEAGUE = "gridiron_v6_league";
       var IDB_NAME = "gridiron_v6_sleeper_db";
 
       var SCORING_PRESETS = {
@@ -737,6 +738,7 @@
           slateFilter: "satmon",
           search: "",
           threshold: 68,
+          sortDir: "desc",
           showThuFriActuals: false
         },
         lineup: {
@@ -1000,31 +1002,21 @@
           var v = computeV31(p);
           var mc = runMonteCarlo(p);
           var act = state.actuals[p.id] !== undefined ? Number(state.actuals[p.id]) : (p.actualThuFri !== undefined ? p.actualThuFri : null);
-          var cleanOpp = String(p.opp_team || p.opp || "").replace(/^(vs|@)\s*/i, "").trim().slice(0, 4).toUpperCase();
           return {
             player_name: p.name,
             pos: p.pos,
             team: p.team,
-            opp: cleanOpp || "NFL",
             v31_score: v.score,
-            proj_floor: mc.floor,
             proj_mean: mc.mean,
-            proj_ceil: mc.ceil,
             actual_pts: act
           };
-        });
-        rows.sort(function (a, b) {
-          var ha = a.actual_pts !== null ? 1 : 0;
-          var hb = b.actual_pts !== null ? 1 : 0;
-          if (hb !== ha) return hb - ha;
-          return (b.v31_score || 0) - (a.v31_score || 0);
         });
         return {
           schema_version: "gridironos_player_stats_only_v6",
           week: state.cloudFeed.week || 16,
           engine_version: "V3.1",
           scoring_preset: state.scoring.id || "custom",
-          players: rows.slice(0, 120)
+          players: rows
         };
       }
 
@@ -1065,7 +1057,7 @@
       /* =======================================================================
          8. TAB 1 — BREAKOUT RADAR V3.1
          ======================================================================= */
-      function renderBreakoutTab() {
+      function renderBreakoutTab(rowsOnly) {
         var r = state.radar;
         var enriched = r.players.map(function (p) {
           var v = computeV31(p);
@@ -1085,7 +1077,7 @@
           if (r.slateFilter !== "ALL" && p.slate !== r.slateFilter) return false;
           if (r.search && (p.name + " " + p.team).toLowerCase().indexOf(r.search.toLowerCase()) === -1) return false;
           return true;
-        }).sort(function (a, b) { return b.score - a.score; });
+        }).sort(function (a, b) { return r.sortDir === "asc" ? a.score - b.score : b.score - a.score; });
 
         var flaggedCount = filtered.filter(function (x) { return x.score >= r.threshold; }).length;
         var smashCount = filtered.filter(function (x) { return x.score >= 78; }).length;
@@ -1115,13 +1107,13 @@
           return '<button type="button" class="' + btnCls + '" data-action="set-pos-filter" data-id="' + pos + '">' + pos + "</button>";
         }).join("");
 
-        var satmonCnt = r.players.filter(function (x) { return x.slate === "satmon"; }).length;
-        var thufriCnt = r.players.filter(function (x) { return x.slate === "thufri"; }).length;
-        var curWk = state.cloudFeed.week || 16;
+        var satCnt = r.players.filter(function (p) { return p.slate === "satmon"; }).length;
+        var thuCnt = r.players.filter(function (p) { return p.slate === "thufri"; }).length;
+        var wkNum = state.cloudFeed.week || 16;
         var slateHtml = [
-          ["satmon", "Sat-Mon (" + satmonCnt + ")"],
-          ["thufri", "Thu/Fri (" + thufriCnt + ")"],
-          ["ALL", "All Week " + curWk + " (" + r.players.length + ")"]
+          ["satmon", "Sat-Mon (" + satCnt + ")"],
+          ["thufri", "Thu/Fri (" + thuCnt + ")"],
+          ["ALL", "All Week " + wkNum + " (" + r.players.length + ")"]
         ].map(function (pair) {
           var btnCls = r.slateFilter === pair[0] ? "btn btn-xs btn-emerald" : "btn btn-xs";
           return '<button type="button" class="' + btnCls + '" data-action="set-slate-filter" data-id="' + pair[0] + '">' + pair[1] + "</button>";
@@ -1176,12 +1168,24 @@
             + "</tr>";
         }).join("");
 
-        var html = '<div class="stack">'
-          + '<div class="kpi-grid">'
-          + '<div class="kpi-box"><div class="kpi-label">Flagged Breakouts (&ge;' + r.threshold + ')</div><div class="kpi-val" style="color:#34d399;">' + flaggedCount + ' <span class="kpi-sub">/ ' + filtered.length + ' shown</span></div></div>'
+        var kpiInnerHtml = '<div class="kpi-box"><div class="kpi-label">Flagged Breakouts (&ge;' + r.threshold + ')</div><div class="kpi-val" style="color:#34d399;">' + flaggedCount + ' <span class="kpi-sub">/ ' + filtered.length + ' shown</span></div></div>'
           + '<div class="kpi-box"><div class="kpi-label">Smash Tier (&ge;78)</div><div class="kpi-val" style="color:#38bdf8;">' + smashCount + ' <span class="kpi-sub">elite ceiling</span></div></div>'
           + '<div class="kpi-box"><div class="kpi-label">Avg Model Error (MAE)</div><div class="kpi-val" style="color:#f59e0b;">' + mae + ' <span class="kpi-sub">pts (' + graded.length + ' graded)</span></div></div>'
-          + '<div class="kpi-box"><div class="kpi-label">Flag Hit Rate %</div><div class="kpi-val" style="color:#e2e8f0;">' + hitRate + ' <span class="kpi-sub">(' + hits + '/' + flaggedGraded.length + ')</span></div></div>'
+          + '<div class="kpi-box"><div class="kpi-label">Flag Hit Rate %</div><div class="kpi-val" style="color:#e2e8f0;">' + hitRate + ' <span class="kpi-sub">(' + hits + '/' + flaggedGraded.length + ')</span></div></div>';
+
+        if (rowsOnly) {
+          var tbodyEl = document.getElementById("radar-tbody");
+          var kpiEl = document.getElementById("radar-kpi-grid");
+          if (tbodyEl && kpiEl) {
+            tbodyEl.innerHTML = rowsHtml;
+            kpiEl.innerHTML = kpiInnerHtml;
+            return;
+          }
+        }
+
+        var html = '<div class="stack">'
+          + '<div id="radar-kpi-grid" class="kpi-grid">'
+          + kpiInnerHtml
           + "</div>"
 
           + '<div class="card card-pad stack" style="gap:10px;">'
@@ -1198,6 +1202,7 @@
           + '<span class="kpi-label">Min Score:</span>'
           + '<input type="range" min="55" max="85" value="' + r.threshold + '" data-action="set-threshold" style="width:110px;" />'
           + '<span class="mono" style="font-weight:800;color:#38bdf8;">' + r.threshold + "</span>"
+          + '<button type="button" class="btn btn-xs ' + (r.sortDir === "asc" ? "btn-cyan" : "") + '" data-action="toggle-sort-dir">' + (r.sortDir === "asc" ? "Sort: Low → High ↑" : "Sort: High → Low ↓") + "</button>"
           + '<button type="button" class="btn btn-xs ' + (r.showThuFriActuals ? "btn-emerald" : "") + '" data-action="toggle-thufri-actuals">' + (r.showThuFriActuals ? "✓ Thu/Fri Actuals Shown" : "Show Thu/Fri Actuals") + "</button>"
           + "</div>"
           + '<div class="row">'
@@ -1212,8 +1217,8 @@
           + '<th class="text-center"><span class="tip" data-tip="Fantasy Points Over Expected. Negative FPOE (-1.5 or lower) signals positive TD/yard regression ahead.">FPOE &#9432;</span></th>'
           + '<th class="text-center"><span class="tip" data-tip="2,000-Trial Monte Carlo projection under your active Scoring Matrix: Floor (20th pct) / Mean / Ceiling (85th pct).">Floor / Mean / Ceil &#9432;</span></th>'
           + '<th class="text-center">Boom %</th>'
-          + '<th class="text-right">Actual Wk ' + curWk + '</th>'
-          + "</tr></thead><tbody>" + rowsHtml + "</tbody></table></div></div></div>";
+          + '<th class="text-right">Actual Wk 16</th>'
+          + "</tr></thead><tbody id=\"radar-tbody\">" + rowsHtml + "</tbody></table></div></div></div>";
 
         document.getElementById("app-viewport").innerHTML = html;
       }
@@ -1223,92 +1228,41 @@
          ======================================================================= */
       function renderLineupTab() {
         var myPlayers = state.radar.players.filter(function (p) { return p.loc === "MINE"; });
-        var pool = myPlayers.length >= 6 ? myPlayers : state.radar.players;
-
-        function findByRef(id, nameFallback) {
-          var targetNorm = normName(nameFallback || "");
-          return state.radar.players.find(function (x) {
-            return x.id === id || (targetNorm && normName(x.name) === targetNorm);
-          }) || INITIAL_RADAR_PLAYERS.find(function (x) { return x.id === id; });
+        function findP(id) {
+          return state.radar.players.find(function (x) { return x.id === id; });
         }
 
-        var starters = [];
-        var benchList = [];
-        var bannerHtml = "";
-        var flexA = null;
-        var flexB = null;
+        var bucky = { id: "bucky_out", name: "Bucky Irving", pos: "RB", team: "TB", opp: "@ ATL", inj: "OUT (0.0)", mean: 0.0, floor: 0.0, ceil: 0.0 };
+        var starterIds = ["burrow", "gibbs", "swift", "pickens", "higgins", "bowers", "mcbride", state.lineup.fixed ? "likely" : "bucky_out", "flowers"];
+        var slotNames = ["QB", "RB1", "RB2", "WR1", "WR2", "TE", "WRT1", "WRT2", "WRT3"];
 
-        if (state.isLive && myPlayers.length > 0) {
-          var scored = myPlayers.map(function (pl) { return { p: pl, mc: runMonteCarlo(pl), isOut: false }; })
-            .sort(function (a, b) { return b.mc.mean - a.mc.mean; });
-          var used = {};
-          function pickPos(allowed, slot) {
-            var hit = scored.find(function (x) { return !used[x.p.id] && allowed.indexOf(x.p.pos) !== -1; });
-            if (hit) {
-              used[hit.p.id] = true;
-              starters.push({ slot: slot, p: hit.p, mc: hit.mc, isOut: false });
-            }
+        var starters = starterIds.map(function (id, idx) {
+          if (id === "bucky_out") return { slot: slotNames[idx], p: bucky, mc: { mean: 0, floor: 0, ceil: 0 }, isOut: true };
+          var pl = findP(id) || myPlayers[idx % Math.max(1, myPlayers.length)];
+          var mc = runMonteCarlo(pl);
+          return { slot: slotNames[idx], p: pl, mc: mc, isOut: false };
+        });
+
+        var benchList = state.lineup.fixed
+          ? [{ p: bucky, mc: { mean: 0, floor: 0, ceil: 0 }, isOut: true }]
+          : [{ p: findP("likely"), mc: runMonteCarlo(findP("likely")), isOut: false }];
+
+        myPlayers.forEach(function (pl) {
+          if (starterIds.indexOf(pl.id) === -1 && pl.id !== "likely") {
+            benchList.push({ p: pl, mc: runMonteCarlo(pl), isOut: false });
           }
-          pickPos(["QB"], "QB");
-          pickPos(["RB"], "RB1");
-          pickPos(["RB"], "RB2");
-          pickPos(["WR"], "WR1");
-          pickPos(["WR"], "WR2");
-          pickPos(["TE"], "TE");
-          pickPos(["RB", "WR", "TE"], "WRT1");
-          pickPos(["RB", "WR", "TE"], "WRT2");
-          pickPos(["RB", "WR", "TE"], "WRT3");
-          scored.forEach(function (x) { if (!used[x.p.id]) benchList.push(x); });
-
-          var flexStarters = starters.filter(function (s) { return s.slot.indexOf("WRT") === 0; });
-          flexA = flexStarters.length ? flexStarters[flexStarters.length - 1] : starters[starters.length - 1];
-          flexB = benchList.find(function (b) { return b.p.pos !== "QB"; }) || benchList[0] || flexA;
-          bannerHtml = '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ LIVE ROSTER OPTIMIZED (' + esc(state.leagueName) + ')</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Showing optimal starters from ' + myPlayers.length + ' matched active players on your roster.</div></div><button type="button" class="btn btn-sm btn-cyan" data-action="open-connect" data-tab="sleeper">Switch League</button></div>';
-        } else {
-          var bucky = { id: "bucky_out", name: "Bucky Irving", pos: "RB", team: "TB", opp: "@ ATL", inj: "OUT (0.0)" };
-          var demoRefs = [
-            ["QB", "burrow", "Joe Burrow"],
-            ["RB1", "gibbs", "Jahmyr Gibbs"],
-            ["RB2", "swift", "D'Andre Swift"],
-            ["WR1", "pickens", "George Pickens"],
-            ["WR2", "higgins", "Tee Higgins"],
-            ["TE", "bowers", "Brock Bowers"],
-            ["WRT1", "mcbride", "Trey McBride"],
-            ["WRT2", state.lineup.fixed ? "likely" : "bucky_out", state.lineup.fixed ? "Isaiah Likely" : "Bucky Irving"],
-            ["WRT3", "flowers", "Zay Flowers"]
-          ];
-          var usedIds = {};
-          starters = demoRefs.map(function (ref, idx) {
-            if (ref[1] === "bucky_out") return { slot: ref[0], p: bucky, mc: { mean: 0, floor: 0, ceil: 0 }, isOut: true };
-            var pl = findByRef(ref[1], ref[2]) || pool[idx % Math.max(1, pool.length)];
-            usedIds[pl.id] = true;
-            return { slot: ref[0], p: pl, mc: runMonteCarlo(pl), isOut: false };
-          });
-
-          var likelyPl = findByRef("likely", "Isaiah Likely") || pool[0];
-          var flowersPl = findByRef("flowers", "Zay Flowers") || pool[1] || pool[0];
-          var likelyMc = runMonteCarlo(likelyPl);
-          var flowersMc = runMonteCarlo(flowersPl);
-          flexA = { p: likelyPl, mc: likelyMc };
-          flexB = { p: flowersPl, mc: flowersMc };
-
-          benchList = state.lineup.fixed
-            ? [{ p: bucky, mc: { mean: 0, floor: 0, ceil: 0 }, isOut: true }]
-            : [{ p: likelyPl, mc: likelyMc, isOut: false }];
-          myPlayers.forEach(function (pl) {
-            if (!usedIds[pl.id] && pl.id !== likelyPl.id) {
-              benchList.push({ p: pl, mc: runMonteCarlo(pl), isOut: false });
-            }
-          });
-
-          bannerHtml = !state.lineup.fixed
-            ? '<div class="alert-box"><div><strong style="color:#fda4af;">⚠ INJURED STARTER ALERT (WRT2)</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Bucky Irving is <strong>OUT (0.0 pts)</strong>. Swap in <strong>' + esc(likelyPl.name) + ' (' + likelyMc.mean + ' Mean)</strong> for +' + likelyMc.mean + ' projected pts.</div></div><button type="button" class="btn btn-emerald-solid btn-sm" data-action="apply-lineup-fix">Apply Optimal Fix</button></div>'
-            : '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP ACTIVE</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Zero injured starters. ' + esc(likelyPl.name) + ' is locked into WRT2.</div></div><button type="button" class="btn btn-sm" data-action="reset-lineup-fix">Undo Swap</button></div>';
-        }
+        });
 
         var totMean = starters.reduce(function (s, x) { return s + x.mc.mean; }, 0).toFixed(1);
         var totFloor = starters.reduce(function (s, x) { return s + x.mc.floor; }, 0).toFixed(1);
         var totCeil = starters.reduce(function (s, x) { return s + x.mc.ceil; }, 0).toFixed(1);
+
+        var likelyMc = runMonteCarlo(findP("likely"));
+        var flowersMc = runMonteCarlo(findP("flowers"));
+
+        var bannerHtml = !state.lineup.fixed
+          ? '<div class="alert-box"><div><strong style="color:#fda4af;">⚠ INJURED STARTER ALERT (WRT2)</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Bucky Irving is <strong>OUT (0.0 pts)</strong>. Swap in <strong>Isaiah Likely (' + likelyMc.mean + ' Mean)</strong> for +' + likelyMc.mean + ' projected pts.</div></div><button type="button" class="btn btn-emerald-solid btn-sm" data-action="apply-lineup-fix">Apply Optimal Fix</button></div>'
+          : '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP ACTIVE</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Zero injured starters. Isaiah Likely is locked into WRT2.</div></div><button type="button" class="btn btn-sm" data-action="reset-lineup-fix">Undo Swap</button></div>';
 
         var starterRows = starters.map(function (s) {
           var rowAttr = s.isOut ? "" : ' class="clickable" data-action="inspect-player" data-id="' + s.p.id + '"';
@@ -1320,20 +1274,14 @@
             + "</tr>";
         }).join("");
 
-        var benchRows = benchList.length ? benchList.map(function (b) {
+        var benchRows = benchList.map(function (b) {
           var rowAttr = b.isOut ? "" : ' class="clickable" data-action="inspect-player" data-id="' + b.p.id + '"';
           return "<tr" + rowAttr + ">"
             + '<td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + "</span></td>"
             + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + "</strong>" + (b.isOut ? ' <span class="badge badge-rose">OUT</span>' : "") + "</td>"
             + '<td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + b.mc.mean + " Mean</td>"
             + "</tr>";
-        }).join("") : '<tr><td colspan="3" style="color:#64748b;font-size:12px;">No additional bench candidates matched.</td></tr>';
-
-        var h2hHtml = "";
-        if (flexA && flexB) {
-          h2hHtml = '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong>' + esc(flexA.p.name) + ' (' + flexA.p.pos + ', ' + flexA.p.team + ' ' + flexA.p.opp + ')</strong><span class="badge badge-emerald">OPTIMAL</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + flexA.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flexA.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + flexA.mc.ceil + '</div></div></div></div>'
-            + '<div class="kpi-box"><div class="row-between"><strong>' + esc(flexB.p.name) + ' (' + flexB.p.pos + ', ' + flexB.p.team + ' ' + flexB.p.opp + ')</strong><span class="badge badge-slate">FLEX ALT</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + flexB.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flexB.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + flexB.mc.ceil + '</div></div></div></div>';
-        }
+        }).join("");
 
         var html = '<div class="stack">'
           + bannerHtml
@@ -1350,7 +1298,8 @@
           + "</div>"
           + '<div class="card card-pad stack">'
           + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">FLEX Head-to-Head Comparison (' + esc(state.scoring.shortName) + ")</div>"
-          + h2hHtml
+          + '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong>Isaiah Likely (TE, NYG @ DET)</strong><span class="badge badge-emerald">OPTIMAL</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + likelyMc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + likelyMc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + likelyMc.ceil + "</div></div></div></div>"
+          + '<div class="kpi-box"><div class="row-between"><strong>Zay Flowers (WR, BAL vs CLE)</strong><span class="badge badge-slate">FLEX</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + flowersMc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flowersMc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + flowersMc.ceil + "</div></div></div></div>"
           + "</div></div></div>";
 
         document.getElementById("app-viewport").innerHTML = html;
@@ -1766,81 +1715,54 @@
       /* =======================================================================
          15. ASYNC INTEGRATIONS (CLOUD FEED, SLEEPER, ESPN, TELEMETRY)
          ======================================================================= */
-      function normalizeCloudPlayer(p) {
-        function num(v, d) { var n = Number(v); return isFinite(n) ? n : d; }
-        var pos = String(p.pos || "WR").toUpperCase();
-        var rawIn = p.raw || {};
-        var raw = (rawIn.py !== undefined || rawIn.rcy !== undefined || rawIn.ry !== undefined)
-          ? mkRaw(rawIn)
-          : mkRaw({
-              py: num(rawIn.pass_yds, 0), ptd: num(rawIn.pass_td, 0), pc: num(rawIn.comp, 0), pi: num(rawIn["int"], 0), p40: num(rawIn.p40, 0),
-              ry: num(rawIn.rush_yds, 0), rtd: num(rawIn.rush_td, 0), ra: num(rawIn.rush_att, 0), r40: num(rawIn.r40, 0),
-              re: num(rawIn.rec, 0), rcy: num(rawIn.rec_yds, 0), rct: num(rawIn.rec_td, 0), c40: num(rawIn.c40, 0)
-            });
-
-        var slateRaw = String(p.slate || "satmon").toLowerCase();
-        var slate = (slateRaw.indexOf("thu") !== -1 || slateRaw.indexOf("fri") !== -1) ? "thufri" : "satmon";
-
-        var tprrS = p.tprr_s !== undefined ? num(p.tprr_s, 0) : num(p.tprrS, 0);
-        var tprr15 = p.tprr_15 !== undefined ? num(p.tprr_15, 0) : num(p.tprr15, 0);
-        if (tprrS > 0 && tprrS <= 1.0) tprrS = Number((tprrS * 100).toFixed(1));
-        if (tprr15 > 0 && tprr15 <= 1.0) tprr15 = Number((tprr15 * 100).toFixed(1));
-
-        var oppStr = String(p.opp || "OPP");
-        if (oppStr && oppStr.indexOf("vs ") !== 0 && oppStr.indexOf("@ ") !== 0 && p.game) {
-          var gm = String(p.game);
-          oppStr = (gm.indexOf("@ ") === 0 ? "@ " : "vs ") + oppStr;
-        }
-
-        var defRk = num(p.defRk, 16);
-        var implied = p.implied !== undefined ? num(p.implied, 22.0) : num(p.imp, 22.0);
-        var sPpg = p.s_ppg !== undefined ? num(p.s_ppg, 0) : num(p.sPpg, 0);
-        var sXfp = p.s_xfp !== undefined ? num(p.s_xfp, sPpg) : (pos === "RB" ? num(p.sXfpG, sPpg) : num(p.sXfp, sPpg));
-        var baseV30 = p.baseV30 !== undefined ? num(p.baseV30, 50) : num(p.baseScore, 50);
-        var modVal = p.mod !== undefined ? num(p.mod, 0) : num(p.matchupMod, 0);
-
-        return {
-          id: String(p.id || normName(p.name)),
-          sleeper_id: String(p.sleeper_id || ""),
-          name: String(p.name || "Unknown"),
-          pos: pos,
-          team: String(p.team || "NFL"),
-          opp: oppStr,
-          opp_team: String(p.opp_team || oppStr.replace(/^(vs|@)\s*/i, "").trim()),
-          slate: slate,
-          loc: p.loc || "FA",
-          wopr: num(p.wopr, 0),
-          l2_wopr: p.l2_wopr !== undefined ? num(p.l2_wopr, num(p.wopr, 0)) : num(p.l2Wopr, num(p.wopr, 0)),
-          s_tp: p.s_tp !== undefined ? num(p.s_tp, 0) : num(p.sTp, 0),
-          p3_tp: p.p3_tp !== undefined ? num(p.p3_tp, 0) : num(p.p3Tp, 0),
-          w15_tp: p.w15_tp !== undefined ? num(p.w15_tp, 0) : num(p.w15Tp, 0),
-          l2_tp: p.l2_tp !== undefined ? num(p.l2_tp, 0) : num(p.l2Tp, 0),
-          tprr_s: tprrS,
-          tprr_15: tprr15,
-          s_ppg: sPpg,
-          s_xfp: sXfp,
-          w15_ppr: p.w15_ppr !== undefined ? num(p.w15_ppr, 0) : num(p.w15Ppr, 0),
-          w15_t: p.w15_t !== undefined ? num(p.w15_t, 0) : num(p.w15T, 0),
-          vac: num(p.vac, 0),
-          cross_vac: p.cross_vac !== undefined ? num(p.cross_vac, 0) : num(p.crossVac, 0),
-          l3_car: p.l3_car !== undefined ? num(p.l3_car, 0) : Math.round(num(p.l3Car, 0) * 3),
-          consec_rising: typeof p.consec_rising === "number" ? p.consec_rising : (p.consecRising ? 2 : 0),
-          r_ypg: p.r_ypg !== undefined ? num(p.r_ypg, 0) : num(p.rYpg, 0),
-          w15_ra: p.w15_ra !== undefined ? num(p.w15_ra, 0) : num(p.w15Ra, 0),
-          w15_ry: p.w15_ry !== undefined ? num(p.w15_ry, 0) : num(p.w15Ry, 0),
-          w15_pa: p.w15_pa !== undefined ? num(p.w15_pa, 0) : num(p.w15Pa, 0),
-          p3_snap: p.p3_snap !== undefined ? num(p.p3_snap, 0) : num(p.p3Snap, 0),
-          w15_snap: p.w15_snap !== undefined ? num(p.w15_snap, 0) : num(p.w15Snap, 0),
-          w15_c: p.w15_c !== undefined ? num(p.w15_c, 0) : num(p.w15C, 0),
-          defRk: defRk,
-          implied: implied,
-          align: num(p.align, 0),
-          slot: Boolean(p.slot),
-          baseV30: baseV30,
-          mod: modVal,
-          raw: raw,
-          actualThuFri: p.actualThuFri
+      function persistLeagueState(extra) {
+        var locByName = {};
+        state.radar.players.forEach(function (p) {
+          if (p.loc === "MINE" || p.loc === "OTHER") {
+            locByName[normName(p.name)] = p.loc;
+          }
+        });
+        var saved = loadLS(KEY_LEAGUE, {}) || {};
+        var payload = {
+          leagueName: state.leagueName,
+          platform: state.platform,
+          connLabel: state.connLabel,
+          isLive: state.isLive,
+          sleeperUserId: state.sleeperUserId || saved.sleeperUserId || null,
+          sleeperLeagueId: (extra && extra.sleeperLeagueId !== undefined) ? extra.sleeperLeagueId : (saved.sleeperLeagueId || null),
+          chopTeams: state.chop.teams,
+          locByName: locByName
         };
+        saveLS(KEY_LEAGUE, payload);
+      }
+
+      function applySavedLocations() {
+        var saved = loadLS(KEY_LEAGUE, null);
+        var manualLocs = loadLS(KEY_LOCS, {});
+        if (saved && saved.isLive && saved.locByName) {
+          state.radar.players.forEach(function (p) {
+            var nm = normName(p.name);
+            p.loc = saved.locByName[nm] || "FA";
+          });
+        }
+        state.radar.players.forEach(function (p) {
+          if (manualLocs[p.id]) p.loc = manualLocs[p.id];
+        });
+      }
+
+      function restoreSavedLeague() {
+        var saved = loadLS(KEY_LEAGUE, null);
+        if (!saved || !saved.isLive) return null;
+        state.leagueName = saved.leagueName || "Saved League";
+        state.platform = saved.platform || "custom";
+        state.connLabel = saved.connLabel || state.leagueName;
+        state.isLive = true;
+        if (saved.sleeperUserId) state.sleeperUserId = saved.sleeperUserId;
+        if (Array.isArray(saved.chopTeams) && saved.chopTeams.length > 0) {
+          state.chop.teams = saved.chopTeams;
+        }
+        applySavedLocations();
+        return saved;
       }
 
       async function loadCloudFeed() {
@@ -1849,24 +1771,12 @@
           if (!res.ok) return;
           var json = await res.json();
           if (json && Array.isArray(json.players) && json.players.length > 0) {
-            var demoMineNames = {};
-            INITIAL_RADAR_PLAYERS.forEach(function (dp) {
-              if (dp.loc === "MINE") demoMineNames[normName(dp.name)] = true;
-            });
-            var lsLocs = loadLS(KEY_LOCS, {});
-            var normalized = json.players.map(function (rawP) {
-              var np = normalizeCloudPlayer(rawP);
-              if (lsLocs[np.id]) np.loc = lsLocs[np.id];
-              else if (!state.isLive && demoMineNames[normName(np.name)]) np.loc = "MINE";
-              return np;
-            });
-            state.radar.players = normalized;
-            var satCnt = normalized.filter(function (x) { return x.slate === "satmon"; }).length;
-            if (satCnt === 0) state.radar.slateFilter = "ALL";
+            state.radar.players = json.players;
+            applySavedLocations();
             state.cloudFeed = { isLive: true, week: json.week || 16, label: "CLOUD FEED LIVE • WK " + (json.week || 16) };
             state.mcCache = {};
             renderAll();
-            showToast("Loaded Cloud Feed (" + normalized.length + " Players • Wk " + (json.week || 16) + ")", "success");
+            showToast("Loaded Cloud Feed (Week " + (json.week || 16) + ")", "success");
           }
         } catch (e) {}
       }
@@ -1929,42 +1839,26 @@
               alive: Array.isArray(r.players) && r.players.length > 0
             };
           });
-          var myRosterObj = rosters.find(function (r) {
-            return r.owner_id === state.sleeperUserId || (Array.isArray(r.co_owners) && r.co_owners.indexOf(state.sleeperUserId) !== -1);
-          });
-          if (myRosterObj) state.chop.myTeamId = myRosterObj.roster_id;
-          var sleeperOwnerById = {};
+          var ownedBySid = {};
           rosters.forEach(function (r) {
-            var isMine = myRosterObj && r.roster_id === myRosterObj.roster_id;
+            var isMine = state.sleeperUserId && String(r.owner_id) === String(state.sleeperUserId);
             (r.players || []).forEach(function (sid) {
-              sleeperOwnerById[String(sid)] = isMine ? "MINE" : "OTHER";
+              ownedBySid[String(sid)] = isMine ? "MINE" : "OTHER";
             });
           });
-          var sleeperOwnerByName = {};
-          try {
-            var smRes = await fetch("./data/sleeper_players_min.json");
-            if (smRes.ok) {
-              var smJson = await smRes.json();
-              var smMap = (smJson && smJson.players) || {};
-              Object.keys(sleeperOwnerById).forEach(function (sid) {
-                if (smMap[sid] && smMap[sid].n) sleeperOwnerByName[normName(smMap[sid].n)] = sleeperOwnerById[sid];
-              });
-            }
-          } catch (e) {}
-          var myMatches = 0;
           state.radar.players.forEach(function (p) {
-            var locHit = (p.sleeper_id && sleeperOwnerById[p.sleeper_id]) || sleeperOwnerByName[normName(p.name)] || "FA";
-            p.loc = locHit;
-            if (locHit === "MINE") myMatches++;
+            if (p.sleeper_id) {
+              p.loc = ownedBySid[String(p.sleeper_id)] || "FA";
+            }
           });
-
           state.leagueName = (lg && lg.name) || "Sleeper League";
           state.platform = "sleeper";
           state.isLive = true;
           state.connLabel = state.leagueName;
+          persistLeagueState({ sleeperLeagueId: leagueId });
           closeConnectModal();
           renderAll();
-          showToast("Synced " + state.leagueName + " (" + myMatches + " roster players matched)", "success");
+          showToast("Synced & saved Sleeper League: " + state.leagueName, "success");
         } catch (e) {
           showToast("Sleeper sync failed: " + e.message);
         }
@@ -2017,9 +1911,10 @@
         state.platform = "espn";
         state.isLive = true;
         state.connLabel = state.leagueName;
+        persistLeagueState({ sleeperLeagueId: null });
         closeConnectModal();
         renderAll();
-        showToast("ESPN League Synced: " + state.leagueName, "success");
+        showToast("ESPN League Synced & Saved: " + state.leagueName, "success");
       }
 
       async function submitTelemetry() {
@@ -2123,11 +2018,13 @@
             if (names.indexOf(normName(p.name)) !== -1) { p.loc = "MINE"; hits++; }
           });
           state.leagueName = "Custom Imported Roster";
+          state.platform = "custom";
           state.isLive = true;
           state.connLabel = "Custom (" + hits + " Matched)";
+          persistLeagueState({ sleeperLeagueId: null });
           closeConnectModal();
           renderAll();
-          showToast("Matched " + hits + " players to ★ MY ROSTER!", "success");
+          showToast("Matched & saved " + hits + " players to ★ MY ROSTER!", "success");
         }
         else if (action === "toggle-telemetry") {
           state.telemetryOptIn = !state.telemetryOptIn;
@@ -2136,6 +2033,7 @@
         }
         else if (action === "submit-telemetry") { submitTelemetry(); }
         else if (action === "reset-demo") {
+          try { localStorage.removeItem(KEY_LEAGUE); localStorage.removeItem(KEY_LOCS); } catch (e) {}
           state.leagueName = "Guest Demo League";
           state.platform = "demo";
           state.isLive = false;
@@ -2144,12 +2042,13 @@
           initDemoChop();
           closeConnectModal();
           renderAll();
-          showToast("Restored Guest Demo League");
+          showToast("Cleared saved league & restored Guest Demo");
         }
         else if (action === "share-app") { shareAppUrl(); }
         else if (action === "set-loc-filter") { state.radar.locFilter = id; renderBreakoutTab(); }
         else if (action === "set-pos-filter") { state.radar.posFilter = id; renderBreakoutTab(); }
         else if (action === "set-slate-filter") { state.radar.slateFilter = id; renderBreakoutTab(); }
+        else if (action === "toggle-sort-dir") { state.radar.sortDir = state.radar.sortDir === "asc" ? "desc" : "asc"; renderBreakoutTab(); }
         else if (action === "toggle-thufri-actuals") { state.radar.showThuFriActuals = !state.radar.showThuFriActuals; renderBreakoutTab(); }
         else if (action === "cycle-loc") {
           e.stopPropagation();
@@ -2224,7 +2123,7 @@
           renderBreakoutTab();
         } else if (action === "search-radar") {
           state.radar.search = el.value;
-          renderBreakoutTab();
+          renderBreakoutTab(true);
         } else if (action === "set-chop-bid") {
           state.chop.simBid = Number(el.value);
           renderChopTab();
@@ -2270,8 +2169,13 @@
             state.scoring = JSON.parse(JSON.stringify(SCORING_PRESETS[sp]));
           }
           initDemoChop();
+          var savedLeague = restoreSavedLeague();
           renderAll();
-          loadCloudFeed();
+          loadCloudFeed().then(function () {
+            if (savedLeague && savedLeague.platform === "sleeper" && savedLeague.sleeperLeagueId) {
+              syncSleeperLeague(savedLeague.sleeperLeagueId);
+            }
+          });
           if (!loadLS(KEY_TOUR, false)) {
             renderTour(0);
           }
