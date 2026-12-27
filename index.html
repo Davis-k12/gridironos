@@ -796,6 +796,8 @@
         espnFormat: null,
         cloudFeed: { isLive: false, week: 16, label: "DEMO SNAPSHOT • WK 16" },
         accuracy: null,
+        live: { byId: {}, at: 0 },
+        myIds: [],
         compare: { a: null, b: null },
         scoring: loadLS(KEY_SCORING, JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr))),
         actuals: loadLS(KEY_ACTUALS, {}),
@@ -1172,8 +1174,7 @@
       function breakoutOf(p) {
         var v = computeV31(p);
         if (!p.model) return v;
-        var inj = String(p.injury_status || "").toUpperCase();
-        var out = inj === "IR" || inj === "PUP" || inj === "SUS" || inj === "SUSPENDED" || inj.indexOf("OUT") === 0;
+        var out = !!outLabel(p);
         var tags = v.tags.slice();
         // Points out the non-obvious ones: real boom odds from a player averaging well under a boom game
         if (!out && p.model.boom >= 0.28 && p.model.avg !== null && p.model.avg < BOOM_BASE[p.pos] * 0.75) tags.unshift("Under the Radar");
@@ -1520,7 +1521,7 @@
             + '<td><div class="row" style="gap:8px;flex-wrap:nowrap;">'
             + '<span class="pos-pill pos-' + p.pos + '">' + p.pos + "</span>"
             + '<div style="min-width:0;">'
-            + '<div class="row" style="gap:6px;"><strong style="color:#fff;">' + esc(p.name) + '</strong>'
+            + '<div class="row" style="gap:6px;"><strong style="color:#fff;">' + esc(p.name) + '</strong>' + statusBadge(p)
             + '<button type="button" class="' + locBadgeCls + '" data-action="cycle-loc" data-id="' + p.id + '" style="cursor:pointer;">' + locText + "</button></div>"
             + '<div class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + " " + p.opp + " • Def #" + p.defRk + " • Imp " + p.implied + "</div>"
             + "</div></div></td>"
@@ -1595,6 +1596,11 @@
          9. TAB 2 — MY LINEUP OPTIMIZER
          ======================================================================= */
       function confidenceLine(x, y) {
+        var gone = outLabel(x.p) ? x : outLabel(y.p) ? y : null;
+        if (gone) {
+          var other = gone === x ? y : x;
+          return '<div class="row-between" style="font-size:13px;"><span>' + (outLabel(other.p) ? "Neither is playing" : 'Start <strong style="color:#fff;">' + esc(other.p.name) + "</strong>") + '</span><span class="badge badge-rose">' + esc(gone.p.name) + " " + outLabel(gone.p) + "</span></div>";
+        }
         var hi = x.mc.mean >= y.mc.mean ? x : y;
         var c = startConfidence(x.mc, y.mc);
         var lab = confidenceLabel(c);
@@ -1653,6 +1659,22 @@
           return { p: p, mc: runMonteCarlo(p), v: breakoutOf(p) };
         }).sort(function (a, b) { return b.mc.mean - a.mc.mean; });
 
+        // Anyone ruled out can't start. This also catches rostered players the radar already dropped.
+        var sidelined = [];
+        var seen = {};
+        pool.forEach(function (x) { seen[String(x.p.sleeper_id)] = true; });
+        pool = pool.filter(function (x) {
+          var o = outLabel(x.p);
+          if (!o) return true;
+          sidelined.push({ name: x.p.name, pos: x.p.pos, team: x.p.team, label: o, why: (state.live.byId[String(x.p.sleeper_id)] || {}).why || "" });
+          return false;
+        });
+        state.myIds.forEach(function (sid) {
+          var l = state.live.byId[String(sid)];
+          var o = l && !seen[String(sid)] ? outLabel({ injury_status: l.status }) : null;
+          if (o) sidelined.push({ name: l.name, pos: l.pos, team: l.team, label: o, why: l.why });
+        });
+
         var usedIds = {};
         function pickBest(allowedPos) {
           for (var i = 0; i < pool.length; i++) {
@@ -1683,12 +1705,12 @@
         var totFloor = (meanSum - Math.sqrt(starters.reduce(function (s, x) { return s + Math.pow(x.mc.mean - x.mc.floor, 2); }, 0))).toFixed(1);
         var totCeil = (meanSum + Math.sqrt(starters.reduce(function (s, x) { return s + Math.pow(x.mc.ceil - x.mc.mean, 2); }, 0))).toFixed(1);
 
-        var bannerHtml = '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP AUTO-BUILT (' + esc(state.leagueName) + ')</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Top ' + starters.length + ' starters automatically slotted by projected points under <strong>' + esc(state.scoring.shortName) + '</strong>.</div></div><button type="button" class="btn btn-sm btn-cyan" data-action="switch-tab" data-tab="breakout">Scout Waiver Wire →</button></div>';
+        var bannerHtml = '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP AUTO-BUILT (' + esc(state.leagueName) + ')</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Top ' + starters.length + ' starters automatically slotted by projected points under <strong>' + esc(state.scoring.shortName) + '</strong>.' + (state.live.at ? " Player status checked live at " + new Date(state.live.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "." : "") + '</div></div><button type="button" class="btn btn-sm btn-cyan" data-action="switch-tab" data-tab="breakout">Scout Waiver Wire →</button></div>';
 
         var starterRows = starters.map(function (s) {
           return '<tr class="clickable" data-action="inspect-player" data-id="' + s.p.id + '">'
             + '<td><span class="pos-pill pos-' + s.p.pos + '" style="width:50px;">' + s.slot + "</span></td>"
-            + '<td><strong style="color:#fff;">' + esc(s.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + s.p.team + " " + s.p.opp + "</span>"
+            + '<td><strong style="color:#fff;">' + esc(s.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + s.p.team + " " + s.p.opp + "</span>" + statusBadge(s.p)
             + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + "</td>"
             + '<td class="text-right mono" style="font-size:12px;"><span style="color:#94a3b8;">' + s.mc.floor + '</span> / <strong style="color:#fff;">' + s.mc.mean + '</strong> / <span style="color:#34d399;">' + s.mc.ceil + "</span></td>"
             + "</tr>";
@@ -1700,7 +1722,7 @@
           ? benchList.map(function (b) {
               return '<tr class="clickable" data-action="inspect-player" data-id="' + b.p.id + '">'
                 + '<td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + "</span></td>"
-                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span></td>"
+                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span>" + statusBadge(b.p) + "</td>"
                 + '<td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + b.mc.floor + " / <strong>" + b.mc.mean + "</strong> / " + b.mc.ceil + "</td>"
                 + "</tr>";
             }).join("")
@@ -1735,6 +1757,9 @@
           + '<div class="stack">'
           + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for details</span></div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Low / Projected / High</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
           + '<div class="card"><div class="card-header"><strong>Bench (' + benchList.length + ')</strong></div><div class="table-wrap"><table><tbody>' + benchRows + "</tbody></table></div></div>"
+          + (sidelined.length ? '<div class="card"><div class="card-header"><strong style="color:#fda4af;">Not Playing (' + sidelined.length + ')</strong></div><div class="table-wrap"><table><tbody>' + sidelined.map(function (x) {
+              return '<tr><td><span class="pos-pill pos-' + x.pos + '">' + x.pos + '</span></td><td><strong style="color:#94a3b8;">' + esc(x.name) + '</strong> <span class="mono" style="font-size:11px;color:#64748b;">' + esc(x.team) + (x.why ? " • " + esc(x.why) : "") + '</span></td><td class="text-right"><span class="badge badge-rose">' + x.label + "</span></td></tr>";
+            }).join("") + "</tbody></table></div></div>" : "")
           + "</div>"
           + '<div class="stack"><div class="card card-pad stack">'
           + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">Closest FLEX Start/Sit Decision (' + esc(state.scoring.shortName) + ")</div>"
@@ -1976,8 +2001,7 @@
           replacement[pos] = l.length ? l[Math.min(l.length, Math.round(draftDemand(pos, liveFmt))) - 1] : 0;
         });
         var targets = state.radar.players.filter(function (p) {
-          var inj = String(p.injury_status || "").toUpperCase();
-          return p.loc === "FA" && (!ch.live || p.sleeper_id) && ["IR", "OUT", "PUP", "SUS", "SUSPENDED"].indexOf(inj) === -1;
+          return p.loc === "FA" && (!ch.live || p.sleeper_id) && !outLabel(p);
         }).map(function (p) { return { p: p, mc: runMonteCarlo(p) }; })
           .filter(function (x) { return isFinite(x.mc.mean) && x.mc.mean > 0; })
           .map(function (x) {
@@ -2425,6 +2449,7 @@
           sleeperLeagueId: (extra && extra.sleeperLeagueId !== undefined) ? extra.sleeperLeagueId : (prev.sleeperLeagueId || null),
           scoring: JSON.parse(JSON.stringify(state.scoring)),
           leagueFormat: state.leagueFormat || null,
+          myIds: state.platform === "sleeper" ? state.myIds : [],
           chopTeams: state.chop.live ? state.chop.teams : null,
           chopMeta: state.chop.live ? { week: state.chop.week, myTeamId: state.chop.myTeamId, type: state.chop.type, updated: state.chop.updated } : null,
           locByName: locByName,
@@ -2463,6 +2488,7 @@
         state.connLabel = lg.connLabel || state.leagueName;
         state.isLive = true;
         state.leagueFormat = lg.leagueFormat || null;
+        state.myIds = lg.myIds || [];
         if (lg.sleeperUserId) state.sleeperUserId = lg.sleeperUserId;
         if (lg.scoring) {
           state.scoring = JSON.parse(JSON.stringify(lg.scoring));
@@ -2497,7 +2523,7 @@
           } else {
             state.activeLeagueUid = null;
             try { localStorage.removeItem(KEY_ACTIVE_LEAGUE); localStorage.removeItem(KEY_LEAGUE); } catch (e) {}
-            state.leagueFormat = null; state.leagueName = "Guest Demo League";
+            state.leagueFormat = null; state.myIds = []; state.leagueName = "Guest Demo League";
             state.platform = "demo";
             state.isLive = false;
             state.connLabel = "Connect League";
@@ -2517,6 +2543,48 @@
         var activeUid = loadLS(KEY_ACTIVE_LEAGUE, state.savedLeagues[0].uid);
         var found = state.savedLeagues.find(function (l) { return l.uid === activeUid; }) || state.savedLeagues[0];
         return activateLeague(found.uid, true);
+      }
+
+      /* Live player status straight from Sleeper, so inactives show up without waiting for the next radar update */
+      var OUT_STATUS = { OUT: "OUT", IR: "IR", PUP: "PUP", SUS: "SUSPENDED", SUSPENDED: "SUSPENDED", NA: "INACTIVE", NFI: "OUT", COV: "OUT" };
+      function outLabel(p) { return OUT_STATUS[String(p.injury_status || "").toUpperCase()] || null; }
+      function statusBadge(p) {
+        var o = outLabel(p);
+        if (o) return ' <span class="badge badge-rose">' + o + "</span>";
+        var s = String(p.injury_status || "").toUpperCase();
+        return s === "DOUBTFUL" ? ' <span class="badge badge-rose">DOUBTFUL</span>' : s === "QUESTIONABLE" ? ' <span class="badge badge-amber">Q</span>' : "";
+      }
+      function applyLiveStatus() {
+        if (!state.live.at) return;
+        state.radar.players.forEach(function (p) {
+          var l = p.sleeper_id ? state.live.byId[String(p.sleeper_id)] : null;
+          // Once his game has kicked off the lineup is locked, and a new tag is about next week
+          var started = p.kick && Date.now() > Date.parse(p.kick) + 15 * 60 * 1000;
+          if (l && !started) p.injury_status = l.status;
+        });
+      }
+      async function loadLiveStatus(force) {
+        if (!state.cloudFeed.isLive || (!force && Date.now() - state.live.at < 5 * 60 * 1000)) return;
+        try {
+          var res = await fetch("https://api.sleeper.com/projections/nfl/" + (state.cloudFeed.season || 2026) + "/" + state.cloudFeed.week
+            + "?season_type=regular&position[]=QB&position[]=RB&position[]=WR&position[]=TE", { cache: "no-store" });
+          if (!res.ok) return;
+          var rows = await res.json();
+          if (!Array.isArray(rows) || rows.length < 100) return;
+          var byId = {};
+          rows.forEach(function (r) {
+            var pl = r.player || {};
+            byId[String(r.player_id)] = {
+              status: pl.injury_status || "", why: pl.injury_body_part || "", pos: pl.position, team: r.team || pl.team || "FA",
+              name: ((pl.first_name || "") + " " + (pl.last_name || "")).trim()
+            };
+          });
+          state.live = { byId: byId, at: Date.now() };
+          applyLiveStatus();
+          // Don't redraw under someone who is typing or choosing
+          var f = document.activeElement;
+          if (!f || ["INPUT", "SELECT", "TEXTAREA"].indexOf(f.tagName) === -1) renderAll();
+        } catch (e) {}
       }
 
       async function loadAccuracy() {
@@ -2542,7 +2610,7 @@
               return p;
             });
             applySavedLocations();
-            state.cloudFeed = { isLive: true, week: json.week || 16, label: "CLOUD FEED LIVE • WK " + (json.week || 16), engine: json.players[0].model ? "V4" : "V3.1", startsitSlope: json.startsit_slope || null };
+            state.cloudFeed = { isLive: true, week: json.week || 16, label: "CLOUD FEED LIVE • WK " + (json.week || 16), engine: json.players[0].model ? "V4" : "V3.1", startsitSlope: json.startsit_slope || null, season: json.season || 2026 };
             if (!state.chop.live) state.chop.week = state.cloudFeed.week;
             state.mcCache = {};
             renderAll();
@@ -2799,6 +2867,8 @@
               p.loc = ownedBySid[String(p.sleeper_id)] || "FA";
             }
           });
+          var myRoster = rosters.find(isMySleeperRoster);
+          state.myIds = (myRoster && myRoster.players) || [];
           state.leagueName = (lg && lg.name) || "Sleeper League";
           state.leagueFormat = sleeperFormat(lg);
           state.platform = "sleeper";
@@ -2923,6 +2993,7 @@
         state.leagueName = state.espnLeagueName || "ESPN League";
         state.leagueFormat = state.espnFormat || null;
         state.platform = "espn";
+        state.myIds = [];
         initDemoChop();
         state.isLive = true;
         state.connLabel = state.leagueName;
@@ -3054,6 +3125,7 @@
         state.leagueName = m.name;
         state.leagueFormat = m.format;
         state.platform = "mfl";
+        state.myIds = [];
         initDemoChop();
         state.isLive = true;
         state.connLabel = m.name;
@@ -3222,6 +3294,7 @@
           var isDyn = state.scoring.id === "dynasty_sflex_tep";
           state.leagueFormat = { type: isDyn ? "dynasty" : "redraft", teams: fTeams, slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: fFlex, SFLEX: isDyn ? Math.max(1, fSflex) : fSflex } };
           state.platform = "custom";
+          state.myIds = [];
           initDemoChop();
           state.isLive = true;
           state.connLabel = customName;
@@ -3257,7 +3330,7 @@
           state.draftOwner = null;
           state.savedLeagues = [];
           state.activeLeagueUid = null;
-          state.leagueFormat = null; state.leagueName = "Guest Demo League";
+          state.leagueFormat = null; state.myIds = []; state.leagueName = "Guest Demo League";
           state.platform = "demo";
           state.isLive = false;
           state.connLabel = "Connect League";
@@ -3423,7 +3496,10 @@
           loadDraftPool();
           loadAccuracy();
           renderAll();
+          setInterval(function () { if (!document.hidden) loadLiveStatus(false); }, 60 * 1000);
+          document.addEventListener("visibilitychange", function () { if (!document.hidden) loadLiveStatus(false); });
           loadCloudFeed().then(function () {
+            loadLiveStatus(true);
             if (savedLeague && savedLeague.platform === "sleeper" && savedLeague.sleeperLeagueId) {
               syncSleeperLeague(savedLeague.sleeperLeagueId);
             } else if (state.radar.showThuFriActuals) {

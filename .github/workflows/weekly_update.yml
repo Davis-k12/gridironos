@@ -20,9 +20,33 @@ on:
     - cron: "30 23 * * 4"
     - cron: "0 17 * * 6"
     - cron: "30 16 * * 0"
+    # 4. Right after inactives are announced (about 90 minutes before kickoff). Eastern time, so daylight saving is handled.
+    - cron: "52 18 * * 4"   # Thursday night
+      timezone: "America/New_York"
+    - cron: "7 15 * * 6"    # Saturday afternoon
+      timezone: "America/New_York"
+    - cron: "37 18 * * 6"   # Saturday night
+      timezone: "America/New_York"
+    - cron: "9 8 * * 0"     # Sunday morning (overseas games)
+      timezone: "America/New_York"
+    - cron: "42 11 * * 0"   # Sunday early games
+      timezone: "America/New_York"
+    - cron: "23 12 * * 0"   # Sunday early games, second look
+      timezone: "America/New_York"
+    - cron: "3 15 * * 0"    # Sunday late games
+      timezone: "America/New_York"
+    - cron: "57 18 * * 0"   # Sunday night
+      timezone: "America/New_York"
+    - cron: "52 18 * * 1"   # Monday night
+      timezone: "America/New_York"
 
 permissions:
   contents: write
+
+# Runs wait their turn, so two updates never push at the same time
+concurrency:
+  group: radar-update
+  cancel-in-progress: false
 
 jobs:
   update-nfl-data:
@@ -64,6 +88,9 @@ jobs:
           if [ "${{ github.event.schedule }}" = "30 23 * * 4" ]; then LOCK_FLAG="--lock-snapshot"; TAG="thu_lock"; fi
           if [ "${{ github.event.schedule }}" = "0 17 * * 6" ]; then LOCK_FLAG="--lock-snapshot"; TAG="sat_lock"; fi
           if [ "${{ github.event.schedule }}" = "30 16 * * 0" ]; then LOCK_FLAG="--lock-snapshot"; TAG="sun_lock"; fi
+          if [ "$TAG" = "manual" ] && [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" != "0 12 * * 2" ]; then
+            LOCK_FLAG="--lock-snapshot"; TAG="inactives_$(TZ=America/New_York date +%a_%H%M | tr '[:upper:]' '[:lower:]')"
+          fi
           if [ "${{ inputs.lock_snapshot }}" = "true" ]; then LOCK_FLAG="--lock-snapshot"; TAG="manual_lock"; fi
           python scripts/build_weekly_radar.py $LOCK_FLAG --snapshot-tag "$TAG"
 

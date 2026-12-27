@@ -450,7 +450,8 @@ def calibrated(hist: pd.DataFrame, cal: Dict[str, Any]) -> pd.DataFrame:
     return h
 
 
-def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe: Dict[str, Any]) -> Dict[str, Any]:
+def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe: Dict[str, Any],
+                  late_outs: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
     """Adds model numbers to each radar player in place. Returns the season's blind backtest and calibration."""
     src = load_sources(list(range(season - 7, season + 1)))
     # Only finished games from before the target week may be used
@@ -459,6 +460,9 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
         if len(d):
             s, w = d["season"].astype(int), pd.to_numeric(d["week"], errors="coerce")
             src[k] = d[(s < season) | (w < week)]
+    if late_outs:
+        extra = pd.DataFrame(late_outs)
+        src["inj"] = pd.concat([src["inj"], extra], ignore_index=True) if len(src["inj"]) else extra.assign(practice_status="")
     up = pd.DataFrame([{"player_id": p["id"], "name": p["name"], "position": p["pos"], "team": p["team"],
                         "season": season, "week": week} for p in players])
     table = build_table(src["stats"], src["snaps"], src["sched"], src["inj"], src["opp"], up)

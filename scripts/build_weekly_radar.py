@@ -67,6 +67,11 @@ def compute_team_vegas_and_opponents(schedules: pd.DataFrame, target_week: int) 
         # Exact keys expected by index.html slateFilter ("thufri" vs "satmon")
         slate = "thufri" if weekday in ("Thursday", "Friday") else "satmon"
 
+        try:
+            kick = pd.Timestamp(f"{gameday} {gametime}").tz_localize("America/New_York").tz_convert("UTC").strftime("%Y-%m-%dT%H:%M:%SZ")
+        except Exception:
+            kick = ""
+
         mapping[home] = {
             "opp_team": away,
             "opp_label": f"vs {away}",
@@ -75,6 +80,7 @@ def compute_team_vegas_and_opponents(schedules: pd.DataFrame, target_week: int) 
             "ou": round(total, 1),
             "slate": slate,
             "kickoff": f"{weekday[:3]} {gametime}".strip() or gameday,
+            "kick": kick,
         }
         mapping[away] = {
             "opp_team": home,
@@ -84,6 +90,7 @@ def compute_team_vegas_and_opponents(schedules: pd.DataFrame, target_week: int) 
             "ou": round(total, 1),
             "slate": slate,
             "kickoff": f"{weekday[:3]} {gametime}".strip() or gameday,
+            "kick": kick,
         }
     return mapping
 
@@ -667,6 +674,7 @@ def main() -> None:
         )
 
     radar_players: List[Dict[str, Any]] = []
+    late_outs: List[Dict[str, Any]] = []  # ruled out on Sleeper, often after the official injury report
 
     for pid, grp in pstats.groupby("player_id"):
         grp = grp.sort_values("week")
@@ -684,6 +692,8 @@ def main() -> None:
         s_inj = s_meta.get("injury_status", "")
         s_ros = s_meta.get("roster_status", "")
         s_dc = s_meta.get("depth_chart_order")
+        if s_inj == "OUT":
+            late_outs.append({"gsis_id": str(pid), "team": team, "season": season, "week": target_week, "report_status": "Out"})
         if s_inj in {"IR", "OUT", "PUP", "NFI", "SUS", "SUSPENDED", "COV", "NA"}:
             continue
         if s_ros in {"INJURED RESERVE", "INACTIVE", "PRACTICE SQUAD", "NON FOOTBALL INJURY", "PHYSICALLY UNABLE TO PERFORM", "RESERVE/SUSPENDED"}:
@@ -855,6 +865,7 @@ def main() -> None:
             "opp": opp_label,
             "opp_team": opp_team,
             "game": f"{opp_label} ({vg['kickoff']})",
+            "kick": vg["kick"],
             "slate": vg["slate"],
             "loc": "FA",
             "tier": tier,
@@ -908,7 +919,7 @@ def main() -> None:
     try:
         import projection_model
         import tune_model
-        model_info = projection_model.run_for_radar(radar_players, season, target_week, tune_model.load_state()["recipe"])
+        model_info = projection_model.run_for_radar(radar_players, season, target_week, tune_model.load_state()["recipe"], late_outs)
         radar_players.sort(key=lambda x: x["model"]["score"], reverse=True)
         write_accuracy(season, model_info)
         print(f"Model trained on {model_info['trained_games']} player-games.")
