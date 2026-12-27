@@ -204,20 +204,22 @@ def compute_base_and_v31(rec: Dict[str, Any]) -> Dict[str, Any]:
     # Clean V3.0 base (no double-counting with index.html Rules 1-6)
     if pos == "QB":
         fpoe = rec["s_ppg"] - rec["s_xfp"]
+        fpoe_credit = min(5.0, max(0.0, -fpoe)) * min(1.0, safe_float(rec.get("games", 3), 3.0) / 3.0)
         rush_spike = max(0.0, (rec["w15_ry"] - rec["r_ypg"]) / 8.0) + max(0.0, (rec["w15_ra"] - 3.0) * 1.2)
         base_v30 = (
             38.0
             + 0.34 * rec["r_ypg"]
             + 1.55 * rush_spike
             + 0.32 * max(0.0, rec["w15_pa"] - 24.0)
-            + 2.3 * max(0.0, -fpoe)
+            + 2.3 * fpoe_credit
             + 0.9 * max(0.0, 18.0 - rec["w15_ppr"]) * (1.0 if rec["w15_pa"] >= 30 else 0.3)
         )
     elif pos == "RB":
         s_fpoe = rec["s_ppg"] - rec["s_xfp"]
         w15_fpoe = rec["w15_ppr"] - (0.72 * rec["w15_c"] + 1.55 * rec["w15_t"])
         delta = max(0.0, rec["w15_snap"] - rec["p3_snap"])
-        lag = 2.6 * max(0.0, -s_fpoe) + 1.35 * max(0.0, -w15_fpoe)
+        fpoe_scale = min(1.0, safe_float(rec.get("games", 3), 3.0) / 3.0)
+        lag = 2.6 * min(5.0, max(0.0, -s_fpoe)) * fpoe_scale + 1.35 * min(6.0, max(0.0, -w15_fpoe))
         base_v30 = (
             22.0
             + 0.25 * rec["w15_snap"]
@@ -238,8 +240,8 @@ def compute_base_and_v31(rec: Dict[str, Any]) -> Dict[str, Any]:
             + 0.38 * eff_tp
             + 0.55 * delta
             + 0.90 * max(rec["w15_t"], eff_tp * 0.32)
-            + 3.0 * max(0.0, -s_fpoe)
-            + 1.10 * max(0.0, -w15_fpoe)
+            + 3.0 * min(5.0, max(0.0, -s_fpoe)) * min(1.0, safe_float(rec.get("games", 3), 3.0) / 3.0)
+            + 1.10 * min(6.0, max(0.0, -w15_fpoe))
         )
 
     base_v30 = round(max(20.0, base_v30), 1)
@@ -333,9 +335,10 @@ def make_raw_line(
     }
 
 
-def build_sleeper_min_cache() -> Dict[str, str]:
-    """Fetch Sleeper active NFL player directory once per day and build name->sleeper_id map."""
+def build_sleeper_min_cache() -> Tuple[Dict[str, str], Dict[str, Dict[str, Any]]]:
+    """Fetch Sleeper active NFL player directory and return (name->sleeper_id, name->meta with IR/depth_chart)."""
     name_to_sleeper: Dict[str, str] = {}
+    sleeper_meta: Dict[str, Dict[str, Any]] = {}
     try:
         resp = requests.get("https://api.sleeper.app/v1/players/nfl", timeout=35)
         resp.raise_for_status()
@@ -348,26 +351,42 @@ def build_sleeper_min_cache() -> Dict[str, str]:
             if not p.get("active") and not p.get("team"):
                 continue
             full_name = p.get("full_name") or f"{p.get('first_name', '')} {p.get('last_name', '')}".strip()
+            inj_st = str(p.get("injury_status") or "").strip().upper()
+            ros_st = str(p.get("status") or "").strip().upper()
+            dco = p.get("depth_chart_order")
+            try:
+                dco = int(dco) if dco is not None else None
+            except Exception:
+                dco = None
             compact[sid] = {
                 "n": full_name,
                 "p": pos,
                 "t": p.get("team") or "FA",
-                "s": p.get("injury_status") or "",
+                "s": inj_st,
+                "rs": ros_st,
+                "dc": dco,
                 "a": p.get("age"),
             }
             norm = "".join(ch for ch in full_name.lower() if ch.isalnum())
             if norm:
                 name_to_sleeper[norm] = sid
+                sleeper_meta[norm] = {
+                    "sleeper_id": sid,
+                    "injury_status": inj_st,
+                    "roster_status": ros_st,
+                    "depth_chart_order": dco,
+                    "team": str(p.get("team") or "").upper(),
+                }
         with open(DATA_DIR / "sleeper_players_min.json", "w", encoding="utf-8") as f:
             json.dump(
                 {"updated_utc": dt.datetime.utcnow().isoformat() + "Z", "players": compact},
                 f,
                 separators=(",", ":"),
             )
-        print(f"Cached {len(compact)} active Sleeper skill players.")
+        print(f"Cached {len(compact)} active Sleeper skill players (with IR & depth chart order).")
     except Exception as exc:
         print(f"Warning: Sleeper cache refresh skipped ({exc})")
-    return name_to_sleeper
+    return name_to_sleeper, sleeper_meta
 
 
 def normalize_sb_url(url: str) -> str:
@@ -462,7 +481,7 @@ def main() -> None:
     max_completed_week = max(1, target_week - 1)
     print(f"Building GridironOS V3.1 Radar for Season {season}, Target Week {target_week} (data through Wk {max_completed_week})...")
 
-    name_to_sleeper = build_sleeper_min_cache()
+    name_to_sleeper, sleeper_meta = build_sleeper_min_cache()
 
     pstats_all = nfl.load_player_stats(seasons=[season], summary_level="week").to_pandas()
     schedules = nfl.load_schedules(seasons=[season]).to_pandas()
@@ -582,6 +601,29 @@ def main() -> None:
             continue
         if str(pid) in out_ids:
             continue
+
+        # Live Sleeper IR / Out / PUP / Practice Squad / Depth-Chart Starter Gate
+        norm_nm = "".join(ch for ch in name.lower() if ch.isalnum())
+        s_meta = sleeper_meta.get(norm_nm, {})
+        s_inj = s_meta.get("injury_status", "")
+        s_ros = s_meta.get("roster_status", "")
+        s_dc = s_meta.get("depth_chart_order")
+        if s_inj in {"IR", "OUT", "PUP", "NFI", "SUS", "SUSPENDED", "COV", "NA"}:
+            continue
+        if s_ros in {"INJURED RESERVE", "INACTIVE", "PRACTICE SQUAD", "NON FOOTBALL INJURY", "PHYSICALLY UNABLE TO PERFORM", "RESERVE/SUSPENDED"}:
+            continue
+
+        # Position starter / depth-chart guardrails
+        if pos == "QB":
+            # Exclude 2nd/3rd/4th-string QBs on Sleeper depth chart
+            if s_dc is not None and s_dc >= 2:
+                continue
+        elif pos in ("RB", "TE"):
+            if s_dc is not None and s_dc >= 4:
+                continue
+        elif pos == "WR":
+            if s_dc is not None and s_dc >= 5:
+                continue
 
         # Season-wide activity floor (includes players returning from 3+ week IR/injury absences)
         season_touches = safe_float(grp["carries"].sum()) + safe_float(grp["targets"].sum()) + safe_float(grp["attempts"].sum())
@@ -755,6 +797,7 @@ def main() -> None:
             "l2_tp": l2_tp,
             "tprr_s": tprr_s_pct,
             "tprr_15": tprr_15_pct,
+            "games": int(len(grp)),
             "s_ppg": s_ppg,
             "s_xfp": s_xfp,
             "w15_ppr": w15_ppr,
