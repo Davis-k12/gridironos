@@ -478,6 +478,10 @@ def push_locked_predictions_to_supabase(season: int, week: int, players: List[Di
         print("Supabase secrets not configured — skipping cloud lock (JSON still generated).")
         return
 
+    # Each manual lock gets its own time, so a second one in the same week is saved too
+    if snapshot_tag.startswith("manual"):
+        snapshot_tag += dt.datetime.now(dt.timezone.utc).strftime("_%m%d_%H%M%S")
+
     rows = []
     for p in players:
         rows.append(
@@ -499,13 +503,16 @@ def push_locked_predictions_to_supabase(season: int, week: int, players: List[Di
         )
 
     headers = supabase_headers(sb_key, {"Prefer": "resolution=ignore-duplicates"})
-    endpoint = f"{sb_url}/rest/v1/locked_predictions"
+    # Without on_conflict, one repeated row makes Supabase reject the whole batch
+    endpoint = f"{sb_url}/rest/v1/locked_predictions?on_conflict=season,week,snapshot_tag,player_id"
+    failed = 0
     for i in range(0, len(rows), 100):
         chunk = rows[i : i + 100]
         r = requests.post(endpoint, headers=headers, json=chunk, timeout=20)
         if r.status_code not in (200, 201, 204):
-            print(f"Supabase lock warning ({r.status_code}): {r.text[:200]}")
-    print(f"Locked {len(rows)} blind predictions to Supabase ({snapshot_tag}).")
+            failed += len(chunk)
+            print(f"::warning::Supabase lock failed for {len(chunk)} players ({r.status_code}): {r.text[:200]}")
+    print(f"Locked {len(rows) - failed} of {len(rows)} blind predictions to Supabase ({snapshot_tag}).")
 
 
 def write_accuracy(season: int, info: Dict[str, Any]) -> None:

@@ -12,14 +12,14 @@ on:
         type: boolean
         default: false
   schedule:
-    # 1. Daily 10:00 UTC (4:00 AM CST): Refresh Sleeper active player cache + Supabase keep-alive
-    - cron: "0 10 * * *"
-    # 2. Tuesday 12:00 UTC (6:00 AM CST): Grade previous week + build new week full-league radar
-    - cron: "0 12 * * 2"
-    # 3. Pre-Kickoff Injury/Vegas Refresh + Blind Lock (Thu 23:30 UTC, Sat 17:00 UTC, Sun 16:30 UTC)
-    - cron: "30 23 * * 4"
-    - cron: "0 17 * * 6"
-    - cron: "30 16 * * 0"
+    # 1. Daily 10:17 UTC (4:17 AM CST): Refresh Sleeper active player cache + Supabase keep-alive
+    - cron: "17 10 * * *"
+    # 2. Tuesday 12:11 UTC (6:11 AM CST): Grade previous week + build new week full-league radar
+    - cron: "11 12 * * 2"
+    # 3. Pre-Kickoff Injury/Vegas Refresh + Blind Lock (Thu 23:34 UTC, Sat 17:07 UTC, Sun 16:26 UTC). Off the hour: GitHub delays or drops runs then
+    - cron: "34 23 * * 4"
+    - cron: "7 17 * * 6"
+    - cron: "26 16 * * 0"
     # 4. Right after inactives are announced (about 90 minutes before kickoff). Eastern time, so daylight saving is handled.
     - cron: "52 18 * * 4"   # Thursday night
       timezone: "America/New_York"
@@ -69,26 +69,26 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run daily Sleeper cache & Supabase keep-alive
-        if: github.event.schedule == '0 10 * * *'
+        if: github.event.schedule == '17 10 * * *'
         run: python scripts/build_weekly_radar.py --cache-only
 
       - name: Grade completed week (Tuesday or manual)
-        if: github.event.schedule == '0 12 * * 2' || inputs.run_tuesday_grade == true
+        if: github.event.schedule == '11 12 * * 2' || inputs.run_tuesday_grade == true
         run: python scripts/grade_and_recalibrate.py
 
       - name: Self-tune the projection model (Tuesday or manual)
-        if: github.event.schedule == '0 12 * * 2' || inputs.run_tuesday_grade == true
+        if: github.event.schedule == '11 12 * * 2' || inputs.run_tuesday_grade == true
         run: python scripts/tune_model.py
 
       - name: Build full-league weekly_radar.json (~400 active players)
-        if: github.event.schedule != '0 10 * * *'
+        if: github.event.schedule != '17 10 * * *'
         run: |
           LOCK_FLAG=""
           TAG="manual"
-          if [ "${{ github.event.schedule }}" = "30 23 * * 4" ]; then LOCK_FLAG="--lock-snapshot"; TAG="thu_lock"; fi
-          if [ "${{ github.event.schedule }}" = "0 17 * * 6" ]; then LOCK_FLAG="--lock-snapshot"; TAG="sat_lock"; fi
-          if [ "${{ github.event.schedule }}" = "30 16 * * 0" ]; then LOCK_FLAG="--lock-snapshot"; TAG="sun_lock"; fi
-          if [ "$TAG" = "manual" ] && [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" != "0 12 * * 2" ]; then
+          if [ "${{ github.event.schedule }}" = "34 23 * * 4" ]; then LOCK_FLAG="--lock-snapshot"; TAG="thu_lock"; fi
+          if [ "${{ github.event.schedule }}" = "7 17 * * 6" ]; then LOCK_FLAG="--lock-snapshot"; TAG="sat_lock"; fi
+          if [ "${{ github.event.schedule }}" = "26 16 * * 0" ]; then LOCK_FLAG="--lock-snapshot"; TAG="sun_lock"; fi
+          if [ "$TAG" = "manual" ] && [ "${{ github.event_name }}" = "schedule" ] && [ "${{ github.event.schedule }}" != "11 12 * * 2" ]; then
             LOCK_FLAG="--lock-snapshot"; TAG="inactives_$(TZ=America/New_York date +%a_%H%M | tr '[:upper:]' '[:lower:]')"
           fi
           if [ "${{ inputs.lock_snapshot }}" = "true" ]; then LOCK_FLAG="--lock-snapshot"; TAG="manual_lock"; fi
