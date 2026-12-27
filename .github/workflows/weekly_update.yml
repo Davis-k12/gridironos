@@ -71,6 +71,6 @@ jobs:
           if git diff --staged --quiet; then
             echo "No data changes to commit."
           else
-            git commit -m "chore(data): automated NFL radar refresh [skip ci]"
+            git commit -m "chore(data): automated NFL radar refresh"
             git push
           fi
