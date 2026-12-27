@@ -920,7 +920,7 @@ def main() -> None:
         import projection_model
         import tune_model
         model_info = projection_model.run_for_radar(radar_players, season, target_week, tune_model.load_state()["recipe"], late_outs)
-        radar_players.sort(key=lambda x: x["model"]["score"], reverse=True)
+        radar_players.sort(key=lambda x: x["model"]["rise_score"], reverse=True)
         write_accuracy(season, model_info)
         print(f"Model trained on {model_info['trained_games']} player-games.")
     except Exception as exc:
@@ -930,7 +930,8 @@ def main() -> None:
             p.pop("model", None)
 
     def shown_score(p: Dict[str, Any]) -> float:
-        return p["model"]["score"] if "model" in p else p["v31Score"]
+        # Stars never count as breakout flags
+        return p["v31Score"] if "model" not in p else 0.0 if p["model"]["star"] else p["model"]["rise_score"]
 
     payload = {
         "schema_version": "gridironos_v6.1",
