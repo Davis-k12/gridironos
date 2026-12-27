@@ -371,6 +371,48 @@ def breakout_score(p_boom: np.ndarray) -> np.ndarray:
     return np.round(np.interp(p_boom, [0, 0.08, 0.20, 0.35, 0.45, 0.60, 0.80], [25, 40, 55, 68, 78, 90, 99]), 1)
 
 
+# Lights: a second opinion on the original V3.1 flags. Stars are checked on big-game odds, everyone else on breakout odds.
+# Players who aren't stars yet. A season average at or above STAR means everyone already starts him.
+STAR = {"QB": 18.0, "RB": 14.0, "WR": 14.0, "TE": 11.0}
+
+
+def is_star(d: pd.DataFrame) -> np.ndarray:
+    avg = d["ppr_sea"]
+    if "ppr_e6" in d:  # Weeks 1-2: lean on last season's form until there is a real average
+        avg = avg.where((d["week"] >= 3) & avg.notna(), d["ppr_e6"])
+    return (avg.fillna(0) >= d["position"].map(STAR)).to_numpy()
+
+
+def broke_out(d: pd.DataFrame) -> np.ndarray:
+    """A breakout: a solid starter's game (QB 18+, RB/WR 12+, TE 9+) that also beats his own season average."""
+    return ((d["ppr"] >= d["position"].map(SOLID)) & (d["ppr"] > d["ppr_sea"].fillna(0))).to_numpy()
+
+
+def rise_score(odds: np.ndarray) -> np.ndarray:
+    """0-99 breakout score read off the breakout odds: 68 = flag (50%), 78 = smash (60%)."""
+    return np.round(np.interp(odds, [0, 0.10, 0.25, 0.50, 0.60, 0.75, 0.90], [25, 40, 52, 68, 78, 92, 99]), 1)
+
+
+def _rise_inputs(d: pd.DataFrame) -> np.ndarray:
+    num = lambda c: d[c].astype(float).fillna(0).to_numpy()
+    solid, avg = _logit(num("c_solid")), num("ppr_sea")
+    pos = np.column_stack([(d["position"] == p).astype(float) for p in POSITIONS])
+    return np.column_stack([_logit(num("c_boom")), solid, num("proj"), avg, num("proj") - avg, num("trend"), num("vac_tgt"), num("vac_car"),
+                            pos, pos * solid[:, None], pos * avg[:, None]])
+
+
+def fit_rise(hist: pd.DataFrame) -> Dict[str, Any]:
+    """Learn breakout odds from non-stars in blind past weeks. `hist` must come from calibrated()."""
+    from sklearn.linear_model import LogisticRegression
+    h = hist[~is_star(hist) & (hist["week"] >= 3).to_numpy()]
+    X = _rise_inputs(h); mu, sd = X.mean(0), X.std(0) + 1e-9
+    return {"mu": mu, "sd": sd, "m": LogisticRegression(C=0.3, max_iter=5000).fit((X - mu) / sd, broke_out(h))}
+
+
+def rise_odds(rows: pd.DataFrame, rise: Dict[str, Any]) -> np.ndarray:
+    return rise["m"].predict_proba((_rise_inputs(rows) - rise["mu"]) / rise["sd"])[:, 1]
+
+
 def stat_lines(train: pd.DataFrame, rows: pd.DataFrame, recipe: Dict[str, Any]) -> List[Dict[str, float]]:
     """Projected stat line per player, scaled so it adds up to the projection in full PPR."""
     lines: List[Dict[str, float]] = [dict() for _ in range(len(rows))]
@@ -467,7 +509,12 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
     table = build_table(src["stats"], src["snaps"], src["sched"], src["inj"], src["opp"], up)
     hist = blind_history(table, recipe, list(range(season - 4, season + 1)))
     cal = fit_calibration(hist)
-    res = project_week(table, recipe, cal).set_index("player_id")
+    res = project_week(table, recipe, cal)
+    res["c_boom"], res["c_solid"] = res["p_boom"], res["p_solid"]
+    res["star"] = is_star(res)
+    rise = rise_score(rise_odds(res, fit_rise(calibrated(hist, cal))))
+    res["check"] = np.where(res["star"], res["score"], rise)
+    res = res.set_index("player_id")
     for p in players:
         r = res.loc[p["id"]]
         q = r["pts_at"]
@@ -475,6 +522,7 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
         p["model"] = {
             "proj": round(float(r["proj"]), 1), "q": q, "lo": q[0], "hi": q[-1], "sd": round(float(spread(np.array([q]))[0]), 2),
             "boom": round(float(r["p_boom"]), 3), "solid": round(float(r["p_solid"]), 3), "score": float(r["score"]),
+            "check": round(float(r["check"]), 1), "star": bool(r["star"]),  # light: 68+ green, 60-67 yellow, under 60 red
             "avg": None if pd.isna(r["ppr_sea"]) else round(float(r["ppr_sea"]), 1),
         }
     prior, now = hist[hist["season"] < season], hist[hist["season"] == season]

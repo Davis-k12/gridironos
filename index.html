@@ -627,6 +627,7 @@
          ======================================================================= */
       var SLEEPER_BASE = "https://api.sleeper.app/v1";
       var KEY_TOUR = "gridiron_v6_tour_done";
+      var KEY_NEWS = "gridironos_news_seen";
       var KEY_SCORING = "gridiron_v6_scoring";
       var KEY_ACTUALS = "gridiron_v6_actuals";
       var KEY_THRESHOLD = "gridironos_flag_score";
@@ -643,7 +644,7 @@
         full_ppr: {
           id: "full_ppr", name: "Full PPR (4pt Pass TD)", shortName: "Full PPR (4pt)",
           pass_yd: 0.04, pass_td: 4.0, pass_fd: 0, int: -2.0, pick6: 0, two_pt: 2.0,
-          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
+          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0, comp_5: 0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
           rec: 1.0, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0, rec_40: 0, rec_td_40: 0, rec_td_50: 0, rec_100: 0, rec_200: 0,
           te_rec_bonus: 0, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
@@ -651,7 +652,7 @@
         half_ppr: {
           id: "half_ppr", name: "Half PPR (4pt Pass TD)", shortName: "Half PPR (4pt)", two_pt: 2.0,
           pass_yd: 0.04, pass_td: 4.0, pass_fd: 0, int: -2.0, pick6: 0,
-          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
+          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0, comp_5: 0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
           rec: 0.5, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0, rec_40: 0, rec_td_40: 0, rec_td_50: 0, rec_100: 0, rec_200: 0,
           te_rec_bonus: 0, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
@@ -659,7 +660,7 @@
         super_tep: {
           id: "super_tep", name: "Super TEP + Big Play (6pt Pass TD)", shortName: "Super TEP (6pt)", two_pt: 2.0,
           pass_yd: 0.04, pass_td: 6.0, pass_fd: 0.25, int: -1.0, pick6: -1.0,
-          pass_40: 1.0, pass_td_40: 2.0, pass_td_50: 1.0, pass_300: 1.0, pass_400: 2.0, comp_25: 1.0,
+          pass_40: 1.0, pass_td_40: 2.0, pass_td_50: 1.0, pass_300: 1.0, pass_400: 2.0, comp_25: 1.0, comp_5: 0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0.25, rush_40: 1.0, rush_td_40: 4.0, rush_td_50: 1.0, rush_100: 2.0, rush_200: 1.0, car_20: 1.0,
           rec: 1.0, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0.50, rec_40: 1.0, rec_td_40: 3.0, rec_td_50: 1.0, rec_100: 1.0, rec_200: 2.0,
           te_rec_bonus: 0.50, te_fd_bonus: 0.50, comb_100: 1.0, comb_200: 1.0, fum: -1.0, fum_lost: -1.0
@@ -667,7 +668,7 @@
         dynasty_sflex_tep: {
           id: "dynasty_sflex_tep", name: "Dynasty SFLEX + 0.5 TEP (6pt)", shortName: "Dynasty SFLEX TEP", two_pt: 2.0,
           pass_yd: 0.04, pass_td: 6.0, pass_fd: 0, int: -2.0, pick6: 0,
-          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
+          pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0, comp_5: 0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
           rec: 1.0, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0, rec_40: 0, rec_td_40: 0, rec_td_50: 0, rec_100: 0, rec_200: 0,
           te_rec_bonus: 0.50, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
@@ -827,6 +828,7 @@
           posFilter: "ALL",
           slateFilter: "satmon",
           search: "",
+          lightFilter: "ALL",
           threshold: cleanThreshold(loadLS(KEY_THRESHOLD, 68), 68),
           sortDir: "desc",
           showThuFriActuals: false
@@ -909,7 +911,7 @@
       function draftPoints(r, pos, sc) {
         function v(x) { return Number(x) || 0; }
         var recFd = v(r.re) * 0.56;
-        return v(r.py) * v(sc.pass_yd) + v(r.ptd) * v(sc.pass_td) + v(r.pi) * v(sc.int) + (v(r.py) / 21) * v(sc.pass_fd)
+        return v(r.py) * v(sc.pass_yd) + v(r.ptd) * v(sc.pass_td) + v(r.pi) * v(sc.int) + (v(r.py) / 21) * v(sc.pass_fd) + (v(r.py) / 55) * v(sc.comp_5)
           + v(r.ry) * v(sc.rush_yd) + v(r.rtd) * v(sc.rush_td) + (v(r.ry) / 17) * v(sc.rush_fd)
           + v(r.re) * v(sc.rec) + v(r.rcy) * v(sc.rec_yd) + v(r.rct) * v(sc.rec_td) + recFd * v(sc.rec_fd)
           + (pos === "TE" ? v(r.re) * v(sc.te_rec_bonus) + recFd * v(sc.te_fd_bonus) : 0)
@@ -1194,6 +1196,28 @@
         return outLabel(p) ? { score: Math.min(25, v.score), tags: v.tags } : v;
       }
 
+      /* Lights: a second opinion on the original flags from the learned model. Information only: tested on real
+         2026 lineups, letting a light break close calls was no better than going by projected points. */
+      var FLAG_LINE = 68;
+      var LIGHTS = {
+        green: { dot: "🟢", name: "Green", word: "Best bet", badge: "badge-emerald", tip: "Both formulas like him" },
+        yellow: { dot: "🟡", name: "Yellow", word: "Coin flip", badge: "badge-amber", tip: "The second check is unsure" },
+        red: { dot: "🔴", name: "Red", word: "Be careful", badge: "badge-rose", tip: "The second check does not agree with the flag" },
+        missed: { dot: "🟢", name: "Missed", word: "Missed by the original", badge: "badge-emerald", tip: "The original formula did not flag him, but the second check likes him" }
+      };
+      function lightOf(p, score) {
+        var c = p.model ? p.model.check : undefined;
+        if (typeof c !== "number" || outLabel(p)) return null;
+        if (score < FLAG_LINE) return c >= FLAG_LINE ? "missed" : null;
+        return c >= FLAG_LINE ? "green" : c >= 60 ? "yellow" : "red";
+      }
+      function lightBadge(p, score) {
+        var k = lightOf(p, score);
+        if (!k) return "";
+        var l = LIGHTS[k];
+        return '<span class="badge ' + l.badge + '" title="' + l.tip + '">' + l.dot + " " + l.word + "</span>";
+      }
+
       // Chance the higher-projected of two players really scores more
       function startConfidence(a, b) {
         var z = Math.abs(a.mean - b.mean) / Math.sqrt(a.sd * a.sd + b.sd * b.sd);
@@ -1210,6 +1234,7 @@
         pts += (r.p40 * sc.pass_40) + (r.p40 * 0.25 * sc.pass_td_40) + (r.p40 * 0.12 * sc.pass_td_50);
         if (r.py >= 400) pts += sc.pass_400; else if (r.py >= 300) pts += sc.pass_300;
         if (r.pc >= 25) pts += sc.comp_25;
+        if (sc.comp_5) pts += Math.floor(r.pc / 5) * sc.comp_5;
 
         pts += (r.ry * sc.rush_yd) + (r.rtd * sc.rush_td) + (r.rfd * sc.rush_fd);
         pts += (r.r40 * sc.rush_40) + (r.r40 * 0.25 * sc.rush_td_40) + (r.r40 * 0.10 * sc.rush_td_50);
@@ -1447,7 +1472,7 @@
           var mc = runMonteCarlo(p);
           var fpoe = Number((p.s_ppg - p.s_xfp).toFixed(1));
           var act = state.actuals[p.id] !== undefined ? state.actuals[p.id] : (r.showThuFriActuals && p.actualThuFri !== undefined ? p.actualThuFri : null);
-          return { p: p, score: v.score, tags: v.tags, mc: mc, fpoe: fpoe, act: act };
+          return { p: p, score: v.score, tags: v.tags, mc: mc, fpoe: fpoe, act: act, light: lightOf(p, v.score) };
         });
 
         var filtered = enriched.filter(function (item) {
@@ -1460,7 +1485,11 @@
           if (r.slateFilter !== "ALL" && p.slate !== r.slateFilter) return false;
           if (r.search && (p.name + " " + p.team).toLowerCase().indexOf(r.search.toLowerCase()) === -1) return false;
           return true;
-        }).sort(function (a, b) { return r.sortDir === "asc" ? a.score - b.score : b.score - a.score; });
+        });
+        var lightCounts = { green: 0, yellow: 0, red: 0, missed: 0 };
+        filtered.forEach(function (x) { if (x.light) lightCounts[x.light]++; });
+        if (r.lightFilter !== "ALL") filtered = filtered.filter(function (x) { return x.light === r.lightFilter; });
+        filtered = filtered.sort(function (a, b) { return r.sortDir === "asc" ? a.score - b.score : b.score - a.score; });
 
         var flaggedCount = filtered.filter(function (x) { return x.score >= r.threshold; }).length;
         var smashCount = filtered.filter(function (x) { return x.score >= Math.max(78, r.threshold); }).length;
@@ -1487,6 +1516,11 @@
         var posHtml = ["ALL", "QB", "RB", "WR", "TE"].map(function (pos) {
           var btnCls = r.posFilter === pos ? "btn btn-xs btn-cyan" : "btn btn-xs";
           return '<button type="button" class="' + btnCls + '" data-action="set-pos-filter" data-id="' + pos + '">' + pos + "</button>";
+        }).join("");
+
+        var hasLights = r.players.some(function (p) { return p.model && typeof p.model.check === "number"; });
+        var lightHtml = !hasLights ? "" : [["ALL", "All"], ["green", "🟢 Green"], ["yellow", "🟡 Yellow"], ["red", "🔴 Red"], ["missed", "🟢 Missed by the original"]].map(function (pair) {
+          return '<button type="button" class="btn btn-xs' + (r.lightFilter === pair[0] ? " btn-cyan" : "") + '" data-action="set-light-filter" data-id="' + pair[0] + '">' + pair[1] + (pair[0] === "ALL" ? "" : " (" + lightCounts[pair[0]] + ")") + "</button>";
         }).join("");
 
         var satCnt = r.players.filter(function (p) { return p.slate === "satmon"; }).length;
@@ -1540,6 +1574,7 @@
             + "</div></div></td>"
             + '<td class="text-center"><div class="mono" style="font-size:15px;font-weight:900;' + scoreCls + '">' + item.score.toFixed(1) + "</div>"
             + '<div style="margin-top:3px;">' + tierBadge + "</div>"
+            + (item.light ? '<div style="margin-top:3px;">' + lightBadge(p, item.score) + "</div>" : "")
             + (tagsHtml ? '<div style="margin-top:4px;display:flex;gap:3px;justify-content:center;flex-wrap:wrap;">' + tagsHtml + "</div>" : "")
             + "</td>"
             + '<td class="text-center mono" style="font-size:11px;color:#cbd5e1;">' + usageStr + "</td>"
@@ -1550,6 +1585,7 @@
             + "</tr>";
         }).join("");
 
+        var emptyRow = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;font-size:12px;padding:18px;">No players match these filters.</td></tr>';
         var kpiInnerHtml = '<div class="kpi-box"><div class="kpi-label">Flagged Breakouts (&ge;' + r.threshold + ')</div><div class="kpi-val" style="color:#34d399;">' + flaggedCount + ' <span class="kpi-sub">/ ' + filtered.length + ' shown</span></div></div>'
           + '<div class="kpi-box"><div class="kpi-label">Smash Tier (&ge;' + Math.max(78, r.threshold) + ')</div><div class="kpi-val" style="color:#38bdf8;">' + smashCount + ' <span class="kpi-sub">elite ceiling</span></div></div>'
           + '<div class="kpi-box"><div class="kpi-label">Avg Model Error (MAE)</div><div class="kpi-val" style="color:#f59e0b;">' + mae + ' <span class="kpi-sub">pts (' + graded.length + ' graded)</span></div></div>'
@@ -1559,8 +1595,10 @@
           var tbodyEl = document.getElementById("radar-tbody");
           var kpiEl = document.getElementById("radar-kpi-grid");
           if (tbodyEl && kpiEl) {
-            tbodyEl.innerHTML = rowsHtml;
+            tbodyEl.innerHTML = rowsHtml || emptyRow;
             kpiEl.innerHTML = kpiInnerHtml;
+            var lf = document.getElementById("light-filters");
+            if (lf) lf.innerHTML = '<span class="kpi-label">Lights:</span>' + lightHtml;
             return;
           }
         }
@@ -1592,6 +1630,8 @@
           + '<button type="button" class="btn btn-xs btn-cyan" data-action="export-csv">Export Locked Predictions CSV</button>'
           + "</div></div></div>"
 
+          + (hasLights ? '<div class="card card-pad stack" id="lights-card" style="gap:8px;"><div class="row" id="light-filters"><span class="kpi-label">Lights:</span>' + lightHtml + "</div>"
+            + '<div style="font-size:12px;color:#cbd5e1;line-height:1.55;">A light is a second check on a flagged player. How often each one had a solid game in 2026 (Weeks 2-15): <strong>🟢 72%</strong>, <strong>🟡 47%</strong>, <strong>🔴 28%</strong>. <strong>Missed by the original</strong> means no flag, but the second check likes him: <strong>66%</strong>.</div></div>' : "")
           + '<div class="card"><div class="table-wrap"><table><thead><tr>'
           + "<th>Player / Location / Matchup</th>"
           + '<th class="text-center"><span class="tip" data-tip="0-99 Breakout Likelihood Index from the original V3.1 formula (78+ SMASH, 68-77 FLAG, under 68 NO FLAG). Separate from projected points and from Boom %.">Breakout Score &#9432;</span></th>'
@@ -1600,7 +1640,7 @@
           + '<th class="text-center"><span class="tip" data-tip="Projected points in your league scoring, with the range the player should land in about 9 times out of 10.">Low / Projected / High (90%) &#9432;</span></th>'
           + '<th class="text-center"><span class="tip" data-tip="Chance of a big week under your scoring: QB ' + boomBar("QB", state.scoring) + "+, RB " + boomBar("RB", state.scoring) + "+, WR " + boomBar("WR", state.scoring) + "+, TE " + boomBar("TE", state.scoring) + '+ points. Solid = chance of a game you were happy to start (full PPR: QB 18+, RB/WR 12+, TE 9+).">Boom / Solid &#9432;</span></th>'
           + '<th class="text-right">Actual Wk ' + wkNum + '</th>'
-          + "</tr></thead><tbody id=\"radar-tbody\">" + rowsHtml + "</tbody></table></div></div></div>";
+          + "</tr></thead><tbody id=\"radar-tbody\">" + (rowsHtml || emptyRow) + "</tbody></table></div></div></div>";
 
         document.getElementById("app-viewport").innerHTML = html;
       }
@@ -1785,7 +1825,7 @@
           return '<tr class="clickable" data-action="inspect-player" data-id="' + s.p.id + '">'
             + '<td><span class="pos-pill pos-' + s.p.pos + '" style="width:50px;">' + s.slot + "</span></td>"
             + '<td><strong style="color:#fff;">' + esc(s.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + s.p.team + " " + s.p.opp + "</span>" + statusBadge(s.p)
-            + (s.locked ? ' <span class="badge badge-slate">LOCKED</span>' : "") + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + "</td>"
+            + (s.locked ? ' <span class="badge badge-slate">LOCKED</span>' : "") + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + (s.locked || !s.p.model ? "" : " " + lightBadge(s.p, s.v.score)) + "</td>"
             + '<td class="text-right mono" style="font-size:12px;">' + (s.locked
               ? '<strong style="color:#fff;">' + s.mc.pts.toFixed(1) + '</strong> <span class="badge badge-slate">' + (s.mc.final ? "FINAL" : "PLAYING") + "</span>"
               : '<span style="color:#94a3b8;">' + s.mc.floor + '</span> / <strong style="color:#fff;">' + s.mc.mean + '</strong> / <span style="color:#34d399;">' + s.mc.ceil + "</span>") + "</td>"
@@ -1798,7 +1838,7 @@
           ? benchList.map(function (b) {
               return '<tr class="clickable" data-action="inspect-player" data-id="' + b.p.id + '">'
                 + '<td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + "</span></td>"
-                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span>" + statusBadge(b.p) + "</td>"
+                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span>" + statusBadge(b.p) + " " + lightBadge(b.p, b.v.score) + "</td>"
                 + '<td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + b.mc.floor + " / <strong>" + b.mc.mean + "</strong> / " + b.mc.ceil + "</td>"
                 + "</tr>";
             }).join("")
@@ -1831,7 +1871,7 @@
           + "</div>"
           + '<div class="two-col">'
           + '<div class="stack">'
-          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for details</span></div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Low / Projected / High</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
+          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for details</span></div><div style="padding:8px 14px 0;font-size:11px;color:#94a3b8;">Starters are picked by projected points. The lights are extra information and do not change the picks.</div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Low / Projected / High</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
           + '<div class="card"><div class="card-header"><strong>Bench (' + benchList.length + ')</strong></div><div class="table-wrap"><table><tbody>' + benchRows + "</tbody></table></div></div>"
           + (playedBench.length ? '<div class="card"><div class="card-header"><strong>' + (week ? "Played On Your Bench (" : "Games Already Started (") + playedBench.length + ')</strong><span class="badge badge-slate">LOCKED</span></div><div class="table-wrap"><table><tbody>' + playedBench.map(function (b) {
               var got = week ? week.points[String(b.p.sleeper_id)] : undefined;
@@ -2207,7 +2247,7 @@
           + '<div class="drawer-panel" data-stop="true">'
           + '<div class="card-header"><div><div class="mono" style="font-size:11px;color:#38bdf8;">' + p.pos + " • " + p.team + " " + p.opp + '</div><div style="font-size:18px;font-weight:900;color:#fff;">' + esc(p.name) + '</div></div><button type="button" class="btn btn-xs" data-action="close-inspector">✕</button></div>'
           + '<div class="modal-body stack">'
-          + '<div class="kpi-box" style="border-color:rgba(245,158,11,0.45);"><div class="row-between"><div><div class="kpi-label" style="color:#fcd34d;">Breakout Score</div><div class="row" style="margin-top:6px;">' + tagsHtml + '</div></div><div class="mono" style="font-size:28px;font-weight:900;color:#34d399;">' + v.score.toFixed(1) + "</div></div></div>"
+          + '<div class="kpi-box" style="border-color:rgba(245,158,11,0.45);"><div class="row-between"><div><div class="kpi-label" style="color:#fcd34d;">Breakout Score</div><div class="row" style="margin-top:6px;">' + lightBadge(p, v.score) + tagsHtml + '</div></div><div class="mono" style="font-size:28px;font-weight:900;color:#34d399;">' + v.score.toFixed(1) + "</div></div></div>"
           + '<div class="kpi-box stack" style="gap:10px;">'
           + '<div class="row-between"><span style="font-size:12px;font-weight:800;color:#38bdf8;">Projected Points (' + esc(state.scoring.shortName) + ')</span><button type="button" class="btn btn-xs btn-cyan-solid" data-action="rerun-sim" data-id="' + p.id + '">↻ Re-Run Sim</button></div>'
           + '<div class="three-col" style="text-align:center;">'
@@ -2252,7 +2292,7 @@
           ["pick6", "Pick 6 Thrown"], ["pass_40", "40+ Pass Comp"], ["pass_td_40", "40+ Pass TD"], ["pass_td_50", "50+ Pass TD"],
           ["rush_yd", "Rush Yard"], ["rush_td", "Rush TD"], ["rush_fd", "Rush 1st Down"], ["rush_100", "100+ Rush Yds"],
           ["rec", "Reception (PPR)"], ["rec_yd", "Rec Yard"], ["rec_td", "Rec TD"], ["rec_fd", "Rec 1st Down"],
-          ["pass_400", "400+ Pass Yds"], ["comp_25", "25+ Completions"],
+          ["pass_400", "400+ Pass Yds"], ["comp_25", "25+ Completions"], ["comp_5", "Every 5 Completions"],
           ["rush_200", "200+ Rush Yds"], ["rush_40", "40+ Yd Rush"], ["rush_td_40", "40+ Yd Rush TD"], ["rush_td_50", "50+ Yd Rush TD"], ["car_20", "20+ Carries"],
           ["pass_2pt", "2-Pt Pass"], ["rush_2pt", "2-Pt Rush"], ["rec_2pt", "2-Pt Catch"],
           ["rec_40", "40+ Yd Catch"], ["rec_td_50", "50+ Yd Rec TD"], ["rec_100", "100+ Rec Yds"], ["rec_200", "200+ Rec Yds"],
@@ -2398,12 +2438,33 @@
          14. 5-STEP INTERACTIVE FIRST-TIME USER WALKTHROUGH
          ======================================================================= */
       var TOUR_STEPS = [
-        { tab: "breakout", title: "1. Welcome", text: "GridironOS finds breakout players, projects points in your league's scoring, builds your lineup, and helps you draft. No signup and no personal data collected, only anonymous NFL player stats." },
-        { tab: "breakout", title: "2. Reading the Breakout Radar", text: "The 0-99 V3.1 score is a breakout likelihood index (78+ SMASH, 68-77 FLAG). Type your own flag score to be pickier. Solid % is the chance of a game you'd be happy to start. Low / Projected / High is the range a player should land in about 9 times out of 10." },
-        { tab: "breakout", title: "3. Filters", text: "Use the location pills (My Roster, Free Agents, Mine + FA) to hide players on other teams and spot waiver pickups. Under the Radar marks players with real boom odds who haven't been scoring like it." },
-        { tab: "breakout", title: "4. Your Scoring", text: "Click Scoring in the header to switch presets or edit individual rules. Click any player to see their full range and where the points come from." },
-        { tab: "roster", title: "5. Connect Your League", text: "Connect Sleeper, ESPN or a public MFL league to pull rosters and scoring. My Lineup then sets your starters and shows how confident each start/sit call is. The Accuracy tab shows how those calls have been doing." }
+        { tab: "breakout", title: "1. What this app does", text: ["It finds players who could have a big week, projects points using your league's scoring, and picks your lineup.", "There is no signup, and it does not collect personal information."] },
+        { tab: "breakout", title: "2. The Breakout Score", text: ["Every player gets a score from 0 to 99. A higher score means a better chance of a big week.", "FLAG = 68 to 77. SMASH = 78 or higher.", "Want fewer names? Type a higher number in the Flag Score box."] },
+        { tab: "breakout", title: "3. The lights", text: ["A flag is the first opinion. The light is a second opinion on that same player.", "🟢 Best bet: both checks like him.", "🟡 Coin flip: the second check is not sure.", "🔴 Be careful: the second check does not agree.", "🟢 Missed by the original: he has no flag, but the second check likes him. Good place to look for free agents."] },
+        { tab: "breakout", title: "4. Find players you can use", text: ["Tap My Roster to see only your players, or Free Agents to see who you can pick up.", "Tap any player to see his full details.", "Projected is the most likely score. He should land between Low and High about 9 times out of 10."] },
+        { tab: "roster", title: "5. Connect your league", text: ["Tap Connect League and pick Sleeper, ESPN or MFL. The app loads your roster and your league's scoring rules.", "My Lineup then picks your starters by projected points. The lights show next to names to help you, but they do not change the picks.", "Stuck between two players? Use Start or Sit at the bottom."] }
       ];
+
+      // Shown once to people who already had a league linked before this update
+      var NEWS_ID = "lights-2026-12";
+      function showNews() {
+        var espn = state.savedLeagues.some(function (l) { return l.platform === "espn"; });
+        document.getElementById("tour-mount").innerHTML = '<div class="backdrop"><div class="modal-box" id="news-box" style="max-width:520px;border-color:rgba(52,211,153,0.55);">'
+          + '<div class="card-header"><div class="row"><span class="badge badge-emerald">NEW</span><strong>GridironOS has been upgraded</strong></div><button type="button" class="btn btn-xs" data-action="close-news" aria-label="Close">✕</button></div>'
+          + '<div class="modal-body stack" style="font-size:13px;color:#cbd5e1;line-height:1.55;">'
+          + '<div><strong style="color:#fff;">Flagged players now get a light.</strong> It is a second opinion on the flag:</div>'
+          + "<div>🟢 Best bet<br>🟡 Coin flip<br>🔴 Be careful</div>"
+          + '<div><strong style="color:#fff;">New list: Missed by the original.</strong> Players with no flag that the second check likes.</div>'
+          + "<div>Your lineup is still picked by projected points. The lights are there to help you decide.</div>"
+          + (espn ? '<div class="kpi-box" style="border-color:rgba(245,158,11,0.5);"><strong style="color:#fcd34d;">ESPN leagues: please sync again.</strong> Some ESPN leagues were missing points for quarterbacks and tight ends. Syncing again loads the corrected rules.<div style="margin-top:8px;"><button type="button" class="btn btn-sm btn-rose" data-action="news-espn">Sync my ESPN league</button></div></div>' : "")
+          + "</div>"
+          + '<div class="card-header"><button type="button" class="btn btn-xs" data-action="news-tour">Show me how it works</button><button type="button" class="btn btn-xs btn-emerald-solid" data-action="close-news">Got it</button></div>'
+          + "</div></div>";
+      }
+      function closeNews() {
+        document.getElementById("tour-mount").innerHTML = "";
+        saveLS(KEY_NEWS, NEWS_ID);
+      }
 
       function renderTour(stepIdx) {
         state.tourStep = stepIdx;
@@ -2422,7 +2483,7 @@
           + '<div class="card-header"><div class="row"><span class="badge badge-cyan">STEP ' + (stepIdx + 1) + " OF " + TOUR_STEPS.length + '</span><strong>Quick Tour</strong></div><button type="button" class="btn btn-xs" data-action="finish-tour">Skip ✕</button></div>'
           + '<div class="modal-body stack">'
           + '<h3 style="font-size:16px;font-weight:900;color:#fff;">' + esc(step.title) + "</h3>"
-          + '<p style="font-size:13px;color:#cbd5e1;line-height:1.55;">' + esc(step.text) + "</p>"
+          + '<p style="font-size:13px;color:#cbd5e1;line-height:1.55;">' + step.text.map(esc).join('</p><p style="font-size:13px;color:#cbd5e1;line-height:1.55;">') + "</p>"
           + "</div>"
           + '<div class="card-header">'
           + '<div class="tour-dots">' + dots + "</div>"
@@ -2439,6 +2500,7 @@
       function finishTour() {
         document.getElementById("tour-mount").innerHTML = "";
         saveLS(KEY_TOUR, "1");
+        saveLS(KEY_NEWS, NEWS_ID);
         state.activeTab = "breakout";
         renderAll();
       }
@@ -3019,42 +3081,44 @@
         sc.rec = 0; sc.rec_yd = 0; sc.rec_td = 0; sc.rec_fd = 0;
         sc.fum_lost = 0;
         sc.pass_2pt = 0; sc.rush_2pt = 0; sc.rec_2pt = 0;
+        // Which position each rule is read for. ESPN keys its overrides by position: 1 QB, 2 RB, 3 WR, 4 TE (16 is D/ST).
+        // Some leagues put 0 as the base value and the real points only in the override, so the override always wins.
         var map = {
-          19: "pass_2pt", 26: "rush_2pt", 44: "rec_2pt",
-          3: "pass_yd", 4: "pass_td", 15: "pass_td_40", 16: "pass_td_50",
-          17: "pass_300", 18: "pass_400", 20: "int",
-          24: "rush_yd", 25: "rush_td", 35: "rush_td_40", 36: "rush_td_50",
-          37: "rush_100", 38: "rush_200",
-          42: "rec_yd", 43: "rec_td", 45: "rec_td_40", 46: "rec_td_50",
-          53: "rec", 56: "rec_100", 57: "rec_200",
-          72: "fum_lost", 68: "fum",
-          211: "pass_fd", 212: "rush_fd", 213: "rec_fd"
+          19: ["pass_2pt", 1], 26: ["rush_2pt", 2], 44: ["rec_2pt", 3],
+          3: ["pass_yd", 1], 4: ["pass_td", 1], 11: ["comp_5", 1], 15: ["pass_td_40", 1], 16: ["pass_td_50", 1],
+          17: ["pass_300", 1], 18: ["pass_400", 1], 20: ["int", 1],
+          24: ["rush_yd", 2], 25: ["rush_td", 2], 35: ["rush_td_40", 2], 36: ["rush_td_50", 2],
+          37: ["rush_100", 2], 38: ["rush_200", 2],
+          42: ["rec_yd", 3], 43: ["rec_td", 3], 45: ["rec_td_40", 3], 46: ["rec_td_50", 3],
+          53: ["rec", 3], 56: ["rec_100", 3], 57: ["rec_200", 3],
+          72: ["fum_lost", 2], 68: ["fum", 2],
+          211: ["pass_fd", 1], 212: ["rush_fd", 2], 213: ["rec_fd", 3]
         };
         // ESPN can also score yards in chunks ("1 pt every 25 passing yards"); convert those to per-yard values
         var perMap = {
-          5: ["pass_yd", 5], 6: ["pass_yd", 10], 7: ["pass_yd", 20], 8: ["pass_yd", 25], 9: ["pass_yd", 50], 10: ["pass_yd", 100],
-          27: ["rush_yd", 5], 28: ["rush_yd", 10], 29: ["rush_yd", 20], 30: ["rush_yd", 25], 31: ["rush_yd", 50], 32: ["rush_yd", 100],
-          47: ["rec_yd", 5], 48: ["rec_yd", 10], 49: ["rec_yd", 20], 50: ["rec_yd", 25], 51: ["rec_yd", 50], 52: ["rec_yd", 100]
+          5: ["pass_yd", 5, 1], 6: ["pass_yd", 10, 1], 7: ["pass_yd", 20, 1], 8: ["pass_yd", 25, 1], 9: ["pass_yd", 50, 1], 10: ["pass_yd", 100, 1],
+          27: ["rush_yd", 5, 2], 28: ["rush_yd", 10, 2], 29: ["rush_yd", 20, 2], 30: ["rush_yd", 25, 2], 31: ["rush_yd", 50, 2], 32: ["rush_yd", 100, 2],
+          47: ["rec_yd", 5, 3], 48: ["rec_yd", 10, 3], 49: ["rec_yd", 20, 3], 50: ["rec_yd", 25, 3], 51: ["rec_yd", 50, 3], 52: ["rec_yd", 100, 3]
         };
+        function valueFor(item, posId) {
+          var ov = item.pointsOverrides || {};
+          return Number(ov[posId] !== undefined ? ov[posId] : item.points) || 0;
+        }
         scoringSettings.scoringItems.forEach(function (item) {
           var per = perMap[item.statId];
-          if (per) { sc[per[0]] += Number(item.points || 0) / per[1]; return; }
-          var key = map[item.statId];
-          if (key) {
-            var val = Number(item.points || 0);
-            if (item.pointsOverrides && item.pointsOverrides["16"] !== undefined) {
-              val = Number(item.pointsOverrides["16"]);
-            }
-            sc[key] = val;
-            // Lineup slot 6 = TE: a different TE value for catches or first downs is a tight end bonus
-            var ov = item.pointsOverrides || {};
-            if ((key === "rec" || key === "rec_fd") && ov["6"] !== undefined) {
-              sc[key === "rec" ? "te_rec_bonus" : "te_fd_bonus"] = Number((Number(ov["6"]) - val).toFixed(3));
-            } else if (key === "rec" && Object.keys(ov).some(function (k) { return k !== "16"; })) {
-              sc.checkTe = true; // position-specific catch rule in a form we can't map safely
+          if (per) { sc[per[0]] += valueFor(item, per[2]) / per[1]; return; }
+          var rule = map[item.statId];
+          if (rule) {
+            var key = rule[0];
+            // Yards can come from this rule and from a chunk rule in the same league
+            if (/_yd$/.test(key)) sc[key] += valueFor(item, rule[1]);
+            else sc[key] = valueFor(item, rule[1]);
+            if (key === "rec" || key === "rec_fd") {
+              sc[key === "rec" ? "te_rec_bonus" : "te_fd_bonus"] = Number((valueFor(item, 4) - sc[key]).toFixed(3));
+              if (key === "rec" && valueFor(item, 2) !== sc.rec) sc.checkTe = true; // running backs score catches differently, which the app can't show
             }
           }
-          if (item.statId === 62) { sc.pass_2pt = sc.rush_2pt = sc.rec_2pt = Number(item.points || 0); }
+          if (item.statId === 62) { sc.pass_2pt = valueFor(item, 1); sc.rush_2pt = valueFor(item, 2); sc.rec_2pt = valueFor(item, 3); }
         });
         if (!sc.pass_yd) sc.pass_yd = 0.04;
         if (!sc.rush_yd) sc.rush_yd = 0.10;
@@ -3124,7 +3188,7 @@
         closeConnectModal();
         renderAll();
         showToast("ESPN League Synced & Saved: " + state.leagueName, "success");
-        if (state.scoring.checkTe) showToast("This league scores catches differently by position. Check TE Rec Bonus in the Scoring Matrix.");
+        if (state.scoring.checkTe) showToast("This league scores catches differently by position. Running backs score catches differently here, so their projections may be a little off.");
       }
 
       /* ---- MyFantasyLeague (public leagues, via /api/mfl) ---- */
@@ -3382,6 +3446,9 @@
         }
 
         if (action === "switch-tab") { state.activeTab = tab; renderAll(); refreshMyWeek(); }
+        else if (action === "close-news") { closeNews(); }
+        else if (action === "news-tour") { closeNews(); renderTour(0); }
+        else if (action === "news-espn") { closeNews(); openConnectModal("espn"); }
         else if (action === "start-tour") { renderTour(0); }
         else if (action === "tour-next") { renderTour(Math.min(TOUR_STEPS.length - 1, state.tourStep + 1)); }
         else if (action === "tour-prev") { renderTour(Math.max(0, state.tourStep - 1)); }
@@ -3490,6 +3557,7 @@
         else if (action === "install-app") { installApp(); }
         else if (action === "close-install") { closeCsvModal(); }
         else if (action === "set-loc-filter") { state.radar.locFilter = id; renderBreakoutTab(); }
+        else if (action === "set-light-filter") { state.radar.lightFilter = id; renderBreakoutTab(); }
         else if (action === "set-pos-filter") { state.radar.posFilter = id; renderBreakoutTab(); }
         else if (action === "set-slate-filter") { state.radar.slateFilter = id; renderBreakoutTab(); }
         else if (action === "toggle-sort-dir") { state.radar.sortDir = state.radar.sortDir === "asc" ? "desc" : "asc"; renderBreakoutTab(); }
@@ -3666,9 +3734,10 @@
               fetchLiveThuFriActuals();
             }
           });
-          if (!loadLS(KEY_TOUR, false)) {
-            renderTour(0);
-          }
+          var linked = state.savedLeagues.some(function (l) { return l.isLive && l.platform !== "demo"; });
+          if (!linked && !loadLS(KEY_TOUR, false)) renderTour(0);
+          else if (linked && loadLS(KEY_NEWS, "") !== NEWS_ID) showNews();
+          else if (!linked) saveLS(KEY_NEWS, NEWS_ID); // nothing to catch up on
         } catch (err) {
           var banner = document.getElementById("runtime-error-banner");
           if (banner) {
