@@ -486,7 +486,7 @@ def push_locked_predictions_to_supabase(season: int, week: int, players: List[Di
                 "opp": p.get("opp_team", p["opp"]),
                 "v31_score": p["v31Score"],
                 "tier": p["tier"],
-                "proj_raw_json": p["raw"],
+                "proj_raw_json": {**p["raw"], **({"model": {k: v for k, v in p["model"].items() if k != "q"}} if "model" in p else {})},
                 "triggers": p["triggers"],
             }
         )
@@ -499,6 +499,30 @@ def push_locked_predictions_to_supabase(season: int, week: int, players: List[Di
         if r.status_code not in (200, 201, 204):
             print(f"Supabase lock warning ({r.status_code}): {r.text[:200]}")
     print(f"Locked {len(rows)} blind predictions to Supabase ({snapshot_tag}).")
+
+
+def write_accuracy(season: int, info: Dict[str, Any]) -> None:
+    """Report card shown in the app: blind backtest for the season plus every live graded week."""
+    path = DATA_DIR / "accuracy.json"
+    live: List[Dict[str, Any]] = []
+    grades = DATA_DIR / "weekly_grades.json"
+    if grades.exists():
+        with open(grades, "r", encoding="utf-8") as f:
+            hist = json.load(f)
+        if int(hist.get("season", 0)) == season:
+            live = [w["report"] for w in hist.get("weeks", []) if w.get("report")]
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "season": season,
+                "updated_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "trained_games": info["trained_games"],
+                "live": live,
+                "backtest": info["backtest"],
+            },
+            f,
+            separators=(",", ":"),
+        )
 
 
 def ping_supabase_keepalive() -> None:
@@ -875,16 +899,39 @@ def main() -> None:
 
     radar_players.sort(key=lambda x: x["v31Score"], reverse=True)
 
+    if not radar_players:
+        print(f"No games found for week {target_week}. Keeping the existing radar file.")
+        return
+
+    # Learned projections, 90% ranges and breakout odds. V3.1 stays in the file so both can be graded side by side.
+    model_info: Dict[str, Any] = {}
+    try:
+        import projection_model
+        import tune_model
+        model_info = projection_model.run_for_radar(radar_players, season, target_week, tune_model.load_state()["recipe"])
+        radar_players.sort(key=lambda x: x["model"]["score"], reverse=True)
+        write_accuracy(season, model_info)
+        print(f"Model trained on {model_info['trained_games']} player-games.")
+    except Exception as exc:
+        # The site keeps working on V3.1 numbers; the workflow log shows what went wrong
+        print(f"::warning::Projection model failed, using V3.1 numbers only: {exc}")
+        for p in radar_players:
+            p.pop("model", None)
+
+    def shown_score(p: Dict[str, Any]) -> float:
+        return p["model"]["score"] if "model" in p else p["v31Score"]
+
     payload = {
         "schema_version": "gridironos_v6.1",
-        "engine_version": "Breakout Radar V3.1",
+        "engine_version": "Breakout Radar V4" if model_info else "Breakout Radar V3.1",
+        "startsit_slope": model_info.get("startsit_slope"),
         "season": season,
         "week": target_week,
         "data_through_week": max_completed_week,
         "updated_utc": dt.datetime.utcnow().isoformat() + "Z",
         "total_screened": len(radar_players),
-        "flagged_count": sum(1 for p in radar_players if p["v31Score"] >= 68.0),
-        "smash_count": sum(1 for p in radar_players if p["v31Score"] >= 78.0),
+        "flagged_count": sum(1 for p in radar_players if shown_score(p) >= 68.0),
+        "smash_count": sum(1 for p in radar_players if shown_score(p) >= 78.0),
         "players": radar_players,
     }
 

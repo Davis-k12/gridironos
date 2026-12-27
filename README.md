@@ -16,6 +16,8 @@ gridironos/
 │       └── telemetry.js                 <-- Cloudflare Pages Function (Strict Zero-PII stats collector)
 ├── scripts/
 │   ├── build_weekly_radar.py            <-- nflreadpy full-league V3.1 screening pipeline
+│   ├── projection_model.py              <-- Learned projections, 90% ranges and breakout odds (retrains every build)
+│   ├── tune_model.py                    <-- Tuesday self-tuning; a new recipe must win two blind tests to go live
 │   └── grade_and_recalibrate.py         <-- Automated Tuesday blind accuracy grader
 ├── supabase/
 │   └── schema.sql                       <-- Paste into Supabase SQL Editor

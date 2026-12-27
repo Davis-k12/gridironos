@@ -88,6 +88,25 @@ def score_ppr_baseline(raw: Dict[str, Any]) -> float:
     return round(max(0.0, pts), 2)
 
 
+def last_lock_before_kickoff(rows: List[Dict[str, Any]], season: int, week: int) -> List[Dict[str, Any]]:
+    """Players are locked up to three times a week. Grade each one once, on the last lock before their own game."""
+    kick: Dict[str, pd.Timestamp] = {}
+    try:
+        g = nfl.load_schedules(seasons=[season]).to_pandas()
+        g = g[g["week"] == week]
+        when = pd.to_datetime(g["gameday"].astype(str) + " " + g["gametime"].fillna("13:00").astype(str)).dt.tz_localize("America/New_York")
+        for t, h, a in zip(when, g["home_team"], g["away_team"]):
+            kick[h] = kick[a] = t
+    except Exception as exc:
+        print(f"Warning: kickoff times unavailable ({exc})")
+    best: Dict[str, Dict[str, Any]] = {}
+    for r in rows:  # oldest lock first
+        k = kick.get(str(r.get("team")))
+        if k is None or pd.Timestamp(r["locked_at"]) < k:
+            best[str(r["player_id"])] = r
+    return list(best.values())
+
+
 def fetch_locked_predictions(season: int, week: int) -> List[Dict[str, Any]]:
     """Fetch locked pre-kickoff predictions from Supabase, falling back to local weekly_radar.json."""
     sb_url = normalize_sb_url(os.getenv("SUPABASE_URL", ""))
@@ -98,13 +117,15 @@ def fetch_locked_predictions(season: int, week: int) -> List[Dict[str, Any]]:
         params = {
             "season": f"eq.{season}",
             "week": f"eq.{week}",
-            "select": "player_id,player_name,pos,team,opp,v31_score,tier,proj_raw_json,triggers",
+            "select": "player_id,player_name,pos,team,opp,v31_score,tier,proj_raw_json,triggers,locked_at",
+            "order": "locked_at.asc",
         }
         try:
             r = requests.get(endpoint, headers=supabase_headers(sb_key), params=params, timeout=20)
             if r.status_code == 200:
                 rows = r.json()
                 if isinstance(rows, list) and rows:
+                    rows = last_lock_before_kickoff(rows, season, week)
                     print(f"Loaded {len(rows)} locked predictions from Supabase for {season} Wk {week}.")
                     return rows
         except Exception as exc:
@@ -126,7 +147,7 @@ def fetch_locked_predictions(season: int, week: int) -> List[Dict[str, Any]]:
                         "opp": p.get("opp_team", p.get("opp")),
                         "v31_score": p.get("v31Score", 0.0),
                         "tier": p.get("tier", ""),
-                        "proj_raw_json": p.get("raw", {}),
+                        "proj_raw_json": {**p.get("raw", {}), **({"model": p["model"]} if p.get("model") else {})},
                         "triggers": p.get("triggers", []),
                     }
                 )
@@ -245,7 +266,7 @@ def run_damped_recalibration(season: int, week: int, history: List[Dict[str, Any
     return report
 
 
-def save_local_grade_summary(season: int, week: int, summary: Dict[str, Any], rows: List[Dict[str, Any]]) -> None:
+def save_local_grade_summary(season: int, week: int, summary: Dict[str, Any], rows: List[Dict[str, Any]], report: Optional[Dict[str, Any]] = None) -> None:
     path = DATA_DIR / "weekly_grades.json"
     hist = {"season": season, "weeks": []}
     if path.exists():
@@ -255,8 +276,10 @@ def save_local_grade_summary(season: int, week: int, summary: Dict[str, Any], ro
         except Exception:
             pass
 
+    if int(hist.get("season", season)) != season:
+        hist = {"season": season, "weeks": []}
     weeks = [w for w in hist.get("weeks", []) if int(w.get("week", 0)) != week]
-    weeks.append({"week": week, "summary": summary, "rows": rows})
+    weeks.append({"week": week, "summary": summary, "rows": rows, "report": report})
     weeks.sort(key=lambda x: int(x.get("week", 0)))
     hist["season"] = season
     hist["updated_utc"] = dt.datetime.utcnow().isoformat() + "Z"
@@ -292,6 +315,7 @@ def main() -> None:
     actual_map = {str(r["player_id"]): round(safe_float(r.get(pts_col), 0.0), 1) for _, r in wk_stats.iterrows()}
 
     graded_rows: List[Dict[str, Any]] = []
+    report_rows: List[Dict[str, Any]] = []
     flagged_total = 0
     flagged_hits = 0
 
@@ -301,7 +325,17 @@ def main() -> None:
             continue
         pos = str(pred.get("pos", "WR"))
         v31 = round(safe_float(pred.get("v31_score"), 0.0), 1)
-        proj_ppr = score_ppr_baseline(pred.get("proj_raw_json", {}))
+        raw_line = pred.get("proj_raw_json") or {}
+        model = raw_line.get("model") or {}
+        proj_ppr = safe_float(model.get("proj")) if model else score_ppr_baseline(raw_line)
+        if model:
+            report_rows.append(
+                {
+                    "week": grade_week, "position": pos, "ppr": actual_map[pid], "proj": proj_ppr, "lo": model["lo"], "hi": model["hi"],
+                    "score": model["score"], "solid": model["solid"], "sd": model["sd"],
+                    "ppr_sea": np.nan if model.get("avg") is None else model["avg"], "v31": v31,
+                }
+            )
         act_ppr = actual_map[pid]
         abs_err = round(abs(act_ppr - proj_ppr), 2)
         boom_bar = BOOM_BARS.get(pos, 18.0)
@@ -347,8 +381,23 @@ def main() -> None:
         f"MAE: {mae} pts | Flag Hit Rate: {hit_rate}% ({flagged_hits}/{flagged_total})."
     )
 
+    report = None
+    if report_rows:
+        import projection_model
+        slope = 1.7
+        try:
+            with open(DATA_DIR / "weekly_radar.json", "r", encoding="utf-8") as f:
+                slope = float(json.load(f).get("startsit_slope") or slope)
+        except Exception:
+            pass
+        report = projection_model.summarize(pd.DataFrame(report_rows), slope)[0]
+        print(
+            f"V4 report card — flags {report['flag_hits']}/{report['flags']} | solid calls {report['solid_hits']}/{report['solid']} | "
+            f"inside 90% range {report['in_range']}/{report['players']} | confident start/sits {report['sure_right']}/{report['sure']}"
+        )
+
     push_graded_results(graded_rows)
-    save_local_grade_summary(season, grade_week, summary, graded_rows)
+    save_local_grade_summary(season, grade_week, summary, graded_rows, report)
 
     # Sweet-spot cadence: recalibrate only on Weeks 6, 12, 18 (or --force-recalibrate)
     if grade_week in RECALIBRATION_WEEKS or args.force_recalibrate:

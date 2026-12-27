@@ -1,0 +1,441 @@
+#!/usr/bin/env python3
+"""
+GridironOS projection model.
+
+Predicts each player's stat line for an upcoming game from what was known before kickoff, then derives:
+  - a projection in any league's scoring (the app applies the league's rules to the stat line)
+  - a 90% range, measured from how far off past predictions really were
+  - the chance of a breakout game
+
+Nothing here uses results from the week being predicted.
+"""
+
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+import pandas as pd
+
+POSITIONS = ["QB", "RB", "WR", "TE"]
+BOOM = {"QB": 24.0, "RB": 18.0, "WR": 18.0, "TE": 14.0}
+
+# app stat key -> (nflverse column, full-PPR points per unit)
+STATS = {
+    "py": ("passing_yards", 0.04), "ptd": ("passing_tds", 4.0), "pi": ("passing_interceptions", -2.0),
+    "pc": ("completions", 0.0), "pfd": ("passing_first_downs", 0.0),
+    "ry": ("rushing_yards", 0.1), "rtd": ("rushing_tds", 6.0), "ra": ("carries", 0.0), "rfd": ("rushing_first_downs", 0.0),
+    "re": ("receptions", 1.0), "rcy": ("receiving_yards", 0.1), "rct": ("receiving_tds", 6.0), "rcfd": ("receiving_first_downs", 0.0),
+}
+POS_STATS = {
+    "QB": ["py", "ptd", "pi", "pc", "pfd", "ry", "rtd", "ra", "rfd"],
+    "RB": ["ry", "rtd", "ra", "rfd", "re", "rcy", "rct", "rcfd"],
+    "WR": ["re", "rcy", "rct", "rcfd", "ry", "rtd", "ra", "rfd"],
+    "TE": ["re", "rcy", "rct", "rcfd"],
+}
+ROLL = ["ppr", "xfp", "snap", "targets", "carries", "attempts", "target_share", "air_yards_share", "wopr",
+        "passing_yards", "passing_tds", "rushing_yards", "rushing_tds", "receptions", "receiving_yards", "receiving_tds"]
+TEAM_FIX = {"LAR": "LA", "OAK": "LV", "SD": "LAC", "STL": "LA", "JAC": "JAX", "WSH": "WAS"}
+OUT = {"Out", "Doubtful", "IR", "Injured Reserve", "PUP", "Suspended"}
+
+
+def _norm(s: pd.Series) -> pd.Series:
+    return s.astype(str).str.lower().str.replace(r"\s+(jr|sr|ii|iii|iv|v)\.?$", "", regex=True).str.replace(r"[^a-z0-9]", "", regex=True)
+
+
+def build_table(stats: pd.DataFrame, snaps: pd.DataFrame, sched: pd.DataFrame, inj: pd.DataFrame,
+                opp: Optional[pd.DataFrame], upcoming: Optional[pd.DataFrame] = None) -> pd.DataFrame:
+    """One row per player-game with pre-game features. `upcoming` rows (player_id, name, position, team, season, week) have no result yet."""
+    d = stats[stats["position"].isin(POSITIONS) & (stats["season_type"] == "REG")].copy()
+    d = d[["player_id", "player_display_name", "position", "team", "season", "week", "fantasy_points_ppr", "targets",
+           "attempts", "target_share", "air_yards_share", "wopr"] + [c for c, _ in STATS.values()]]
+    d["played"] = True
+    if upcoming is not None and len(upcoming):
+        u = upcoming.rename(columns={"name": "player_display_name"}).copy()
+        u["played"] = False
+        d = d.merge(u[["season", "week"]].drop_duplicates().assign(_x=1), on=["season", "week"], how="left")
+        d = d[d["_x"].isna()].drop(columns="_x")  # never let a result from the target week in
+        d = pd.concat([d, u[["player_id", "player_display_name", "position", "team", "season", "week", "played"]]], ignore_index=True)
+    d["team"] = d["team"].replace(TEAM_FIX)
+    d["ppr"] = d["fantasy_points_ppr"]
+    d["nm"] = _norm(d["player_display_name"])
+
+    if len(snaps):
+        s = snaps.assign(nm=_norm(snaps["player"]), team=snaps["team"].replace(TEAM_FIX))
+        s = s.groupby(["nm", "team", "season", "week"], as_index=False)["offense_pct"].max().rename(columns={"offense_pct": "snap"})
+        d = d.merge(s, on=["nm", "team", "season", "week"], how="left")
+    else:
+        d["snap"] = np.nan
+    if opp is not None and len(opp):
+        o = opp[["season", "week", "player_id", "total_fantasy_points_exp"]].copy()
+        o["season"] = o["season"].astype(int); o["week"] = o["week"].astype(float).astype("Int64").astype(float)
+        o = o.dropna(subset=["player_id"]).groupby(["season", "week", "player_id"], as_index=False)["total_fantasy_points_exp"].sum()
+        d = d.merge(o.rename(columns={"total_fantasy_points_exp": "xfp"}), on=["season", "week", "player_id"], how="left")
+    else:
+        d["xfp"] = np.nan
+
+    # Game context: opponent, betting lines, rest, home field
+    g = sched[sched["game_type"] == "REG"] if "game_type" in sched else sched
+    h = pd.DataFrame({"season": g["season"], "week": g["week"], "team": g["home_team"], "opp": g["away_team"], "home": 1,
+                      "imp": g["total_line"] / 2 + g["spread_line"] / 2, "spread": g["spread_line"], "total": g["total_line"],
+                      "rest": g["home_rest"], "dome": g["roof"].isin(["dome", "closed"]).astype(int)})
+    a = pd.DataFrame({"season": g["season"], "week": g["week"], "team": g["away_team"], "opp": g["home_team"], "home": 0,
+                      "imp": g["total_line"] / 2 - g["spread_line"] / 2, "spread": -g["spread_line"], "total": g["total_line"],
+                      "rest": g["away_rest"], "dome": g["roof"].isin(["dome", "closed"]).astype(int)})
+    ctx = pd.concat([h, a], ignore_index=True)
+    ctx["team"] = ctx["team"].replace(TEAM_FIX); ctx["opp"] = ctx["opp"].replace(TEAM_FIX)
+    d = d.merge(ctx, on=["season", "week", "team"], how="left")
+
+    # Player history (shifted, so a game never sees itself)
+    d["t"] = d["season"] * 100 + d["week"]
+    d = d.sort_values(["player_id", "t"]).reset_index(drop=True)
+    pid = d["player_id"]
+    grp = d.groupby("player_id", sort=False)
+    new: Dict[str, pd.Series] = {}
+    for c in ROLL:
+        prev = grp[c].shift(1)
+        new[c + "_l1"] = prev
+        gp = prev.groupby(pid, sort=False)
+        new[c + "_e2"] = gp.transform(lambda x: x.ewm(halflife=2, ignore_na=True).mean())
+        new[c + "_e6"] = gp.transform(lambda x: x.ewm(halflife=6, ignore_na=True).mean())
+    p = grp["ppr"].shift(1)
+    new["ppr_sd"] = p.groupby(pid, sort=False).transform(lambda x: x.rolling(10, min_periods=3).std())
+    new["ppr_max6"] = p.groupby(pid, sort=False).transform(lambda x: x.rolling(6, min_periods=2).max())
+    new["games"] = grp.cumcount()
+    new["ppr_sea"] = d.groupby(["player_id", "season"], sort=False)["ppr"].transform(lambda x: x.shift(1).expanding().mean())
+    new["g_sea"] = d.groupby(["player_id", "season"], sort=False).cumcount()
+    new["gap"] = (d["season"] * 18 + d["week"]) - grp["t"].shift(1).pipe(lambda x: (x // 100) * 18 + x % 100)
+    new["moved"] = (d["team"] != grp["team"].shift(1)).astype(int)
+    d = pd.concat([d, pd.DataFrame(new)], axis=1)
+    # Share of last season's / recent boom weeks
+    d["boom"] = np.where(d["ppr"].isna(), np.nan, (d["ppr"] >= d["position"].map(BOOM)).astype(float))
+    d["boom_rate"] = d.groupby("player_id", sort=False)["boom"].transform(lambda x: x.shift(1).ewm(halflife=6, ignore_na=True).mean())
+
+    # What the opponent has been giving up to this position, versus league average
+    allowed = d[d["played"]].groupby(["opp", "position", "season", "week"], as_index=False).agg(al=("ppr", "sum"), alx=("xfp", "sum"))
+    keys = d[["opp", "position", "season", "week"]].drop_duplicates().dropna()
+    allowed = keys.merge(allowed, on=["opp", "position", "season", "week"], how="left").sort_values(["opp", "position", "season", "week"])
+    for c in ("al", "alx"):
+        allowed["def_" + c] = allowed.groupby(["opp", "position"])[c].transform(lambda x: x.shift(1).ewm(halflife=5, ignore_na=True).mean())
+    d = d.merge(allowed.drop(columns=["al", "alx"]), on=["opp", "position", "season", "week"], how="left")
+
+    # Injury report: the player's own tag, and usage left behind by teammates who are out
+    d["q"] = 0.0; d["dnp"] = 0.0; d["vac_tgt"] = 0.0; d["vac_car"] = 0.0; d["qb_out"] = 0.0
+    if inj is not None and len(inj):
+        i = inj.copy(); i["team"] = i["team"].replace(TEAM_FIX)
+        i = i.drop_duplicates(["gsis_id", "season", "week"], keep="last")
+        tag = i[["gsis_id", "season", "week", "report_status", "practice_status"]].rename(columns={"gsis_id": "player_id"})
+        d = d.merge(tag, on=["player_id", "season", "week"], how="left")
+        d["q"] = d["report_status"].isin(["Questionable", "Doubtful"]).astype(float)
+        d["dnp"] = np.select([d["practice_status"].fillna("").str.startswith("Did Not"), d["practice_status"].fillna("").str.startswith("Limited")], [2.0, 1.0], 0.0)
+        outs = i[i["report_status"].isin(OUT)][["gsis_id", "team", "season", "week"]].rename(columns={"gsis_id": "player_id"})
+        outs["t"] = (outs["season"] * 100 + outs["week"]).astype("int64")
+        hist = d[d["played"]][["player_id", "t", "position", "target_share", "carries", "attempts"]].copy()
+        hist["t"] = hist["t"].astype("int64")
+        for c in ("target_share", "carries", "attempts"):
+            hist[c] = hist.groupby("player_id")[c].transform(lambda x: x.ewm(halflife=4, ignore_na=True).mean())
+        outs = pd.merge_asof(outs.sort_values("t"), hist.sort_values("t"), on="t", by="player_id", allow_exact_matches=False)
+        outs = outs.dropna(subset=["position"])
+        vac = outs.groupby(["team", "season", "week"], as_index=False).agg(
+            v1=("target_share", "sum"), v2=("carries", "sum"), v3=("attempts", "max"))
+        d = d.merge(vac, on=["team", "season", "week"], how="left")
+        d["vac_tgt"] = d["v1"].fillna(0); d["vac_car"] = d["v2"].fillna(0); d["qb_out"] = (d["v3"].fillna(0) > 15).astype(float)
+        d = d.drop(columns=["v1", "v2", "v3"])
+    d["wk"] = d["week"]
+    return d
+
+
+FEATURES = [c + s for c in ROLL for s in ("_l1", "_e2", "_e6")] + [
+    "ppr_sd", "ppr_max6", "games", "ppr_sea", "g_sea", "gap", "moved", "boom_rate", "home", "imp", "spread", "total", "rest", "dome",
+    "def_al", "def_alx", "q", "dnp", "vac_tgt", "vac_car", "qb_out", "wk"]
+
+SOLID = {"QB": 18.0, "RB": 12.0, "WR": 12.0, "TE": 9.0}  # a game you were happy to have started
+QUANTILES = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]
+SEEDS = (1, 2)
+
+# The "recipe" is what self-tuning is allowed to change. tune_model.py tests alternatives every week.
+DEFAULT_RECIPE = {"trees": 220, "leaves": 15, "min_child": 60, "tree_weight": 0.5, "half_life_seasons": 0}
+RECIPE_OPTIONS = [
+    DEFAULT_RECIPE,
+    {**DEFAULT_RECIPE, "tree_weight": 0.35},
+    {**DEFAULT_RECIPE, "tree_weight": 0.65},
+    {**DEFAULT_RECIPE, "half_life_seasons": 3},
+    {**DEFAULT_RECIPE, "half_life_seasons": 1.5},
+    {**DEFAULT_RECIPE, "trees": 350, "leaves": 8},
+    {**DEFAULT_RECIPE, "trees": 140},
+]
+
+
+def load_sources(seasons: List[int]) -> Dict[str, pd.DataFrame]:
+    import nflreadpy as nfl
+
+    def get(fn):
+        try:
+            return fn().to_pandas()
+        except Exception as exc:
+            print(f"Warning: a data source is unavailable ({str(exc)[:120]})")
+            return pd.DataFrame()
+
+    out = {
+        "stats": nfl.load_player_stats(seasons=seasons, summary_level="week").to_pandas(),
+        "sched": nfl.load_schedules(seasons=seasons).to_pandas(),
+        "snaps": get(lambda: nfl.load_snap_counts(seasons=seasons)),
+        "inj": get(lambda: nfl.load_injuries(seasons=seasons)),
+        "opp": get(lambda: nfl.load_ff_opportunity(seasons=seasons, stat_type="weekly")),
+    }
+    return out
+
+
+def _weights(tr: pd.DataFrame, recipe: Dict[str, Any]) -> Optional[np.ndarray]:
+    hl = float(recipe.get("half_life_seasons") or 0)
+    if hl <= 0:
+        return None
+    age = (tr["season"].max() * 18 + tr["week"].max() - tr["season"] * 18 - tr["week"]) / 18.0
+    return np.power(0.5, age / hl).to_numpy()
+
+
+def _lgb(X, y, Z, recipe, w, binary=False, trees=None, seeds=SEEDS):
+    import lightgbm as lgb
+    p = dict(objective="binary" if binary else "l2", learning_rate=0.03, num_leaves=8 if binary else int(recipe["leaves"]),
+             min_child_samples=100 if binary else int(recipe["min_child"]), feature_fraction=0.5, bagging_fraction=0.8, bagging_freq=1,
+             lambda_l2=5, verbose=-1, deterministic=True, force_row_wise=True)
+    n = trees or (180 if binary else int(recipe["trees"]))
+    return np.mean([lgb.train({**p, "seed": s}, lgb.Dataset(X, y, weight=w), n).predict(Z) for s in seeds], axis=0)
+
+
+def _linear(X, y, Z, w, binary=False):
+    from sklearn.impute import SimpleImputer
+    from sklearn.linear_model import LogisticRegression, RidgeCV
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    m = LogisticRegression(C=0.01, max_iter=500) if binary else RidgeCV(np.logspace(1, 4, 8))
+    name = "logisticregression" if binary else "ridgecv"
+    pipe = make_pipeline(SimpleImputer(strategy="median", keep_empty_features=True), StandardScaler(), m)
+    pipe.fit(X, y, **({f"{name}__sample_weight": w} if w is not None else {}))
+    return pipe.predict_proba(Z)[:, 1] if binary else pipe.predict(Z)
+
+
+def usable(table: pd.DataFrame) -> pd.DataFrame:
+    return table[table["played"] & (table["games"] >= 1) & table["ppr"].notna()]
+
+
+def predict_points(train: pd.DataFrame, rows: pd.DataFrame, recipe: Dict[str, Any]) -> np.ndarray:
+    """Full-PPR projection for `rows`, trained only on `train`."""
+    out = np.full(len(rows), np.nan)
+    for pos in POSITIONS:
+        tr = train[train["position"] == pos]; m = (rows["position"] == pos).to_numpy()
+        if not m.any():
+            continue
+        X, Z, w = tr[FEATURES], rows.loc[m, FEATURES], _weights(tr, recipe)
+        tw = float(recipe["tree_weight"])
+        out[m] = tw * _lgb(X, tr["ppr"], Z, recipe, w) + (1 - tw) * _linear(X, tr["ppr"], Z, w)
+    return np.maximum(out, 0.0)
+
+
+def predict_odds(train: pd.DataFrame, rows: pd.DataFrame, recipe: Dict[str, Any], bars: Dict[str, float]) -> np.ndarray:
+    out = np.full(len(rows), np.nan)
+    for pos in POSITIONS:
+        tr = train[train["position"] == pos]; m = (rows["position"] == pos).to_numpy()
+        if not m.any():
+            continue
+        y = (tr["ppr"] >= bars[pos]).astype(int)
+        X, Z, w = tr[FEATURES], rows.loc[m, FEATURES], _weights(tr, recipe)
+        out[m] = 0.5 * _lgb(X, y, Z, recipe, w, binary=True, seeds=(1,)) + 0.5 * _linear(X, y, Z, w, binary=True)
+    return out
+
+
+def _logit(p):
+    p = np.clip(p, 1e-3, 1 - 1e-3)
+    return np.log(p / (1 - p))
+
+
+def _platt(p: np.ndarray, y: np.ndarray) -> Tuple[float, float]:
+    """Line up predicted odds with how often things really happened."""
+    from sklearn.linear_model import LogisticRegression
+    m = LogisticRegression(C=1e6).fit(_logit(p).reshape(-1, 1), y)
+    return float(m.coef_[0][0]), float(m.intercept_[0])
+
+
+def apply_platt(p, ab):
+    return 1 / (1 + np.exp(-(ab[0] * _logit(p) + ab[1])))
+
+
+def blind_history(table: pd.DataFrame, recipe: Dict[str, Any], seasons: List[int]) -> pd.DataFrame:
+    """Predict each season using only earlier seasons. Used to measure real-world error, never to train."""
+    T = usable(table); out = []
+    for y in seasons:
+        tr, te = T[T["season"] < y], T[T["season"] == y].copy()
+        if not len(te) or not len(tr):
+            continue
+        te["proj"] = predict_points(tr, te, recipe)
+        te["p_boom"] = predict_odds(tr, te, recipe, BOOM)
+        te["p_solid"] = predict_odds(tr, te, recipe, SOLID)
+        out.append(te)
+    return pd.concat(out, ignore_index=True)
+
+
+def fit_calibration(hist: pd.DataFrame) -> Dict[str, Any]:
+    cal: Dict[str, Any] = {"quantiles": QUANTILES, "range": {}, "boom": {}, "solid": {}}
+    for pos in POSITIONS:
+        c = hist[hist["position"] == pos].sort_values("proj")
+        bins = np.array_split(np.arange(len(c)), 8)
+        q = np.array([np.quantile(c["ppr"].to_numpy()[b], QUANTILES) for b in bins])
+        cal["range"][pos] = {"proj": [round(float(c["proj"].to_numpy()[b].mean()), 2) for b in bins],
+                             "q": np.round(np.maximum.accumulate(np.maximum(q, 0), axis=0), 2).tolist()}
+        cal["boom"][pos] = _platt(c["p_boom"].to_numpy(), (c["ppr"] >= BOOM[pos]).astype(int).to_numpy())
+        cal["solid"][pos] = _platt(c["p_solid"].to_numpy(), (c["ppr"] >= SOLID[pos]).astype(int).to_numpy())
+    cal["startsit"] = 0.0
+    qs = ranges(hist, cal)
+    z, win = pair_table(hist.assign(sd=spread(qs)))
+    from sklearn.linear_model import LogisticRegression
+    cal["startsit"] = float(LogisticRegression(C=1e6, fit_intercept=False).fit(np.r_[z, -z].reshape(-1, 1), np.r_[win, ~win]).coef_[0][0])
+    return cal
+
+
+def ranges(rows: pd.DataFrame, cal: Dict[str, Any]) -> np.ndarray:
+    """Points at each quantile for every row."""
+    out = np.zeros((len(rows), len(QUANTILES)))
+    proj = rows["proj"].to_numpy(); pos = rows["position"].to_numpy()
+    for p in POSITIONS:
+        m = pos == p; r = cal["range"][p]; x = r["proj"]; q = np.array(r["q"])
+        for k in range(len(QUANTILES)):
+            v = np.interp(proj[m], x, q[:, k])
+            # Beyond the highest bucket, keep moving with the projection instead of flattening out
+            out[m, k] = v + np.maximum(0, proj[m] - x[-1]) * (q[-1, k] / max(x[-1], 1))
+    return out
+
+
+def spread(q: np.ndarray) -> np.ndarray:
+    return np.maximum(1.0, (q[:, -2] - q[:, 1]) / 1.683)  # 20th to 80th percentile as a standard deviation
+
+
+def pair_table(x: pd.DataFrame, min_avg: float = 6.0) -> Tuple[np.ndarray, np.ndarray]:
+    """Every same-week, same-position start/sit choice between fantasy-relevant players."""
+    Z, W = [], []
+    for _, g in x[x["ppr_sea"] >= min_avg].groupby(["season", "week", "position"]):
+        p, a, s = g["proj"].to_numpy(), g["ppr"].to_numpy(), g["sd"].to_numpy()
+        i, j = np.triu_indices(len(g), 1)
+        k = np.abs(a[i] - a[j]) > 1e-9
+        i, j = i[k], j[k]
+        Z.append((p[i] - p[j]) / np.sqrt(s[i] ** 2 + s[j] ** 2)); W.append(a[i] > a[j])
+    if not Z:  # week 1: nobody has a season average yet
+        return np.array([]), np.array([], dtype=bool)
+    return np.concatenate(Z), np.concatenate(W)
+
+
+def start_confidence(z, slope):
+    return 1 / (1 + np.exp(-slope * np.abs(z)))
+
+
+def breakout_score(p_boom: np.ndarray) -> np.ndarray:
+    """0-99 score read straight off the boom odds: 68 = flag, 78 = smash."""
+    return np.round(np.interp(p_boom, [0, 0.08, 0.16, 0.28, 0.40, 0.60, 0.80], [25, 40, 55, 68, 78, 92, 99]), 1)
+
+
+def stat_lines(train: pd.DataFrame, rows: pd.DataFrame, recipe: Dict[str, Any]) -> List[Dict[str, float]]:
+    """Projected stat line per player, scaled so it adds up to the projection in full PPR."""
+    lines: List[Dict[str, float]] = [dict() for _ in range(len(rows))]
+    for pos in POSITIONS:
+        tr = train[train["position"] == pos]; idx = np.where((rows["position"] == pos).to_numpy())[0]
+        if not len(idx):
+            continue
+        X, Z, w = tr[FEATURES], rows.iloc[idx][FEATURES], _weights(tr, recipe)
+        cols = {s: np.maximum(0, _lgb(X, tr[STATS[s][0]].fillna(0), Z, recipe, w, trees=160, seeds=(1,))) for s in POS_STATS[pos]}
+        gross = sum(cols[s] * max(0, STATS[s][1]) for s in cols); minus = sum(cols[s] * min(0, STATS[s][1]) for s in cols)
+        f = np.clip((rows["proj"].to_numpy()[idx] - minus) / np.maximum(gross, 0.5), 0.6, 1.6)
+        for n, i in enumerate(idx):
+            lines[i] = {s: round(float(cols[s][n] * (1 if s == "pi" else f[n])), 2) for s in cols}
+    return lines
+
+
+def project_week(table: pd.DataFrame, recipe: Dict[str, Any], cal: Dict[str, Any]) -> pd.DataFrame:
+    """Final numbers for the upcoming rows in `table`."""
+    tr = usable(table); up = table[~table["played"]].copy().reset_index(drop=True)
+    up["proj"] = predict_points(tr, up, recipe)
+    for name, bars in (("boom", BOOM), ("solid", SOLID)):
+        raw = predict_odds(tr, up, recipe, bars)
+        up["p_" + name] = [float(apply_platt(np.array([r]), cal[name][p])[0]) for r, p in zip(raw, up["position"])]
+    up["p_solid"] = np.maximum(up["p_solid"], up["p_boom"])
+    q = ranges(up, cal)
+    up["pts_at"] = [np.round(r, 1).tolist() for r in q]
+    up["score"] = breakout_score(up["p_boom"].to_numpy())
+    up["line"] = stat_lines(tr, up, recipe)
+    return up
+
+
+# ---------------------------------------------------------------- accuracy report
+
+def summarize(rows: pd.DataFrame, slope: float) -> List[Dict[str, Any]]:
+    """Weekly report card. Needs: week, position, ppr, proj, lo, hi, score, solid, sd, ppr_sea (season average going in)."""
+    out = []
+    d = rows.copy()
+    bar = d["position"].map(BOOM); solid_bar = d["position"].map(SOLID)
+    d["hit_boom"] = d["ppr"] >= bar; d["hit_solid"] = d["ppr"] >= solid_bar
+    d["inside"] = (d["ppr"] >= d["lo"] - 0.05) & (d["ppr"] <= d["hi"] + 0.05)
+    d["season"] = d.get("season", 0)
+    for wk, g in d.groupby("week"):
+        flag, smash, solid = g[g["score"] >= 68], g[g["score"] >= 78], g[g["solid"] >= 0.70]
+        z, win = pair_table(g)
+        right, conf = (z > 0) == win, start_confidence(z, slope)
+        avg = g[g["ppr_sea"].notna()]
+        row = {
+            "week": int(wk), "players": int(len(g)),
+            "flags": int(len(flag)), "flag_hits": int(flag["hit_boom"].sum()),
+            "smash": int(len(smash)), "smash_hits": int(smash["hit_boom"].sum()),
+            "solid": int(len(solid)), "solid_hits": int(solid["hit_solid"].sum()),
+            "booms": int(g["hit_boom"].sum()), "in_range": int(g["inside"].sum()),
+            "miss_sum": round(float((avg["proj"] - avg["ppr"]).abs().sum()), 1),
+            "avg_miss_sum": round(float((avg["ppr_sea"] - avg["ppr"]).abs().sum()), 1), "miss_n": int(len(avg)),
+            "pairs": int(len(z)), "pairs_right": int(right.sum()),
+            "sure": int((conf >= 0.8).sum()), "sure_right": int(right[conf >= 0.8].sum()),
+        }
+        if "v31" in g and g["v31"].notna().any():
+            old = g[g["v31"] >= 68]
+            row["v31_flags"], row["v31_hits"] = int(len(old)), int(old["hit_boom"].sum())
+        out.append(row)
+    return out
+
+
+def calibrated(hist: pd.DataFrame, cal: Dict[str, Any]) -> pd.DataFrame:
+    h = hist.copy()
+    q = ranges(h, cal)
+    h["lo"], h["hi"], h["sd"] = q[:, 0], q[:, -1], spread(q)
+    for n in ("boom", "solid"):
+        h["c_" + n] = 0.0
+        for p in POSITIONS:
+            m = h["position"] == p
+            h.loc[m, "c_" + n] = apply_platt(h.loc[m, "p_" + n].to_numpy(), cal[n][p])
+    h["solid"] = np.maximum(h["c_solid"], h["c_boom"])
+    h["score"] = breakout_score(h["c_boom"].to_numpy())
+    return h
+
+
+def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe: Dict[str, Any]) -> Dict[str, Any]:
+    """Adds model numbers to each radar player in place. Returns the season's blind backtest and calibration."""
+    src = load_sources(list(range(season - 7, season + 1)))
+    # Only finished games from before the target week may be used
+    for k in ("stats", "snaps", "opp"):
+        d = src[k]
+        if len(d):
+            s, w = d["season"].astype(int), pd.to_numeric(d["week"], errors="coerce")
+            src[k] = d[(s < season) | (w < week)]
+    up = pd.DataFrame([{"player_id": p["id"], "name": p["name"], "position": p["pos"], "team": p["team"],
+                        "season": season, "week": week} for p in players])
+    table = build_table(src["stats"], src["snaps"], src["sched"], src["inj"], src["opp"], up)
+    hist = blind_history(table, recipe, list(range(season - 4, season + 1)))
+    cal = fit_calibration(hist)
+    res = project_week(table, recipe, cal).set_index("player_id")
+    for p in players:
+        r = res.loc[p["id"]]
+        q = r["pts_at"]
+        p["raw"] = {**{k: 0.0 for k in STATS}, **{k: p["raw"].get(k, 0.0) for k in ("p40", "r40", "c40", "fm")}, **r["line"]}
+        p["model"] = {
+            "proj": round(float(r["proj"]), 1), "q": q, "lo": q[0], "hi": q[-1], "sd": round(float(spread(np.array([q]))[0]), 2),
+            "boom": round(float(r["p_boom"]), 3), "solid": round(float(r["p_solid"]), 3), "score": float(r["score"]),
+            "avg": None if pd.isna(r["ppr_sea"]) else round(float(r["ppr_sea"]), 1),
+        }
+    prior, now = hist[hist["season"] < season], hist[hist["season"] == season]
+    backtest = []
+    if len(now):
+        # Grade this season with settings learned only from earlier seasons
+        cal_prior = fit_calibration(prior)
+        backtest = summarize(calibrated(now, cal_prior), cal_prior["startsit"])
+    return {"startsit_slope": round(cal["startsit"], 4), "backtest": backtest, "trained_games": int(len(usable(table)))}

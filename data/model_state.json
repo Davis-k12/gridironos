@@ -1,0 +1,10 @@
+{
+ "recipe": {
+  "trees": 220,
+  "leaves": 15,
+  "min_child": 60,
+  "tree_weight": 0.5,
+  "half_life_seasons": 0
+ },
+ "log": []
+}

@@ -569,16 +569,17 @@
             <span id="cloud-feed-badge" class="badge badge-slate">DEMO SNAPSHOT • WK 16</span>
             <button type="button" class="badge badge-emerald" data-action="open-connect" data-tab="cloud" style="cursor:pointer;">🛡 Zero-PII • Player Stats Only</button>
           </div>
-          <div id="header-league-sub" class="brand-sub">Guest Demo League • Breakout Radar V3.1, Lineup Optimizer, Draft &amp; CHOPBLOCK</div>
+          <div id="header-league-sub" class="brand-sub">Guest Demo League • Breakout Radar, Lineup Optimizer, Draft &amp; CHOPBLOCK</div>
         </div>
       </div>
 
       <nav class="nav-bar" aria-label="Primary Workspaces">
-        <button type="button" class="nav-btn active" data-action="switch-tab" data-tab="breakout"><span class="dot dot-amber"></span>Breakout Radar V3.1</button>
+        <button type="button" class="nav-btn active" data-action="switch-tab" data-tab="breakout"><span class="dot dot-amber"></span>Breakout Radar</button>
         <button type="button" class="nav-btn" data-action="switch-tab" data-tab="roster"><span class="dot dot-cyan"></span>My Lineup</button>
         <button type="button" class="nav-btn" data-action="switch-tab" data-tab="redraft"><span class="dot dot-emerald"></span>Redraft Draft</button>
         <button type="button" class="nav-btn" data-action="switch-tab" data-tab="dynasty"><span class="dot dot-violet"></span>Dynasty Draft</button>
         <button type="button" class="nav-btn" data-action="switch-tab" data-tab="chop"><span class="dot dot-rose"></span>Chop War Room</button>
+        <button type="button" class="nav-btn" data-action="switch-tab" data-tab="accuracy"><span class="dot dot-cyan"></span>Accuracy</button>
       </nav>
 
       <div class="header-actions">
@@ -794,6 +795,8 @@
         leagueFormat: null,
         espnFormat: null,
         cloudFeed: { isLive: false, week: 16, label: "DEMO SNAPSHOT • WK 16" },
+        accuracy: null,
+        compare: { a: null, b: null },
         scoring: loadLS(KEY_SCORING, JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr))),
         actuals: loadLS(KEY_ACTUALS, {}),
         telemetryOptIn: loadLS(KEY_TELEMETRY, true),
@@ -1164,6 +1167,28 @@
         return { score: finalScore, tags: tags };
       }
 
+      /* V4: when the feed carries the learned model, the score comes from its boom odds.
+         V3.1 above is unchanged and still runs for sample and CSV players. Its signals stay on as the "why" tags. */
+      function breakoutOf(p) {
+        var v = computeV31(p);
+        if (!p.model) return v;
+        var inj = String(p.injury_status || "").toUpperCase();
+        var out = inj === "IR" || inj === "PUP" || inj === "SUS" || inj === "SUSPENDED" || inj.indexOf("OUT") === 0;
+        var tags = v.tags.slice();
+        // Points out the non-obvious ones: real boom odds from a player averaging well under a boom game
+        if (!out && p.model.boom >= 0.28 && p.model.avg !== null && p.model.avg < BOOM_BASE[p.pos] * 0.75) tags.unshift("Under the Radar");
+        return { score: out ? 25 : p.model.score, tags: tags };
+      }
+
+      // Chance the higher-projected of two players really scores more
+      function startConfidence(a, b) {
+        var z = Math.abs(a.mean - b.mean) / Math.sqrt(a.sd * a.sd + b.sd * b.sd);
+        return 1 / (1 + Math.exp(-(state.cloudFeed.startsitSlope || 1.87) * z));
+      }
+      function confidenceLabel(c) {
+        return c >= 0.8 ? ["Clear start", "badge-emerald"] : c >= 0.65 ? ["Lean", "badge-cyan"] : ["Close call", "badge-amber"];
+      }
+
       function scoreRawLine(r, pos, sc) {
         var pts = 0;
         pts += (r.py * sc.pass_yd) + (r.ptd * sc.pass_td) + (r.pfd * sc.pass_fd) + (r.pi * sc.int);
@@ -1207,6 +1232,8 @@
         var r = p.raw;
         var trials = 2000;
         var results = new Float32Array(trials);
+        var pprSum = 0;
+        var leagueSum = 0;
         var bar = boomBar(p.pos, sc);
         var booms = 0;
 
@@ -1236,17 +1263,42 @@
             c2: Math.random() < (r.rct || 0) * TWO_PT_RATE ? 1 : 0
           };
           var s = scoreRawLine(sim, p.pos, sc);
+          if (p.model) {
+            leagueSum += s;
+            pprSum += scoreRawLine(sim, p.pos, SCORING_PRESETS.full_ppr);
+          }
           results[i] = s;
           if (s >= bar) booms++;
+        }
+
+        // Learned model: its ranges come from how far off past predictions really were, in full PPR.
+        // The simulation above only supplies how this league's scoring compares with full PPR for this player.
+        var scale = p.model ? (pprSum > 0 ? leagueSum / pprSum : 1) : 1;
+        if (p.model) {
+          var at = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95];
+          var q = p.model.q;
+          for (var m = 0; m < trials; m++) {
+            var u = (m + 0.5) / trials;
+            var pt;
+            if (u <= at[0]) pt = q[0] * (u / at[0]);
+            else if (u >= at[6]) pt = q[6] + ((u - at[6]) / 0.05) * (q[6] - q[5]) * 0.8;
+            else {
+              var k2 = 1;
+              while (at[k2] < u) k2++;
+              pt = q[k2 - 1] + (q[k2] - q[k2 - 1]) * (u - at[k2 - 1]) / (at[k2] - at[k2 - 1]);
+            }
+            results[m] = pt * scale;
+          }
         }
 
         results.sort();
         var sum = 0;
         for (var j = 0; j < trials; j++) sum += results[j];
-        var mean = Number((sum / trials).toFixed(1));
-        var floor = Number(results[Math.floor(trials * 0.20)].toFixed(1));
-        var ceil = Number(results[Math.floor(trials * 0.85)].toFixed(1));
-        var boomPct = Math.round((booms / trials) * 100);
+        var mean = Number((p.model ? p.model.proj * scale : sum / trials).toFixed(1));
+        var floor = Number(results[Math.floor(trials * 0.05)].toFixed(1));
+        var ceil = Number(results[Math.floor(trials * 0.95)].toFixed(1));
+        var boomPct = Math.round(p.model ? p.model.boom * 100 : (booms / trials) * 100);
+        var sd = Math.max(1, (results[Math.floor(trials * 0.8)] - results[Math.floor(trials * 0.2)]) / 1.683);
 
         // Build 10 histogram buckets
         var minV = results[0];
@@ -1274,7 +1326,8 @@
         var milePts = Number(Math.max(0, mean - basePts - fdPts - tepPts - bigPts - twoPts).toFixed(1));
 
         var out = {
-          mean: mean, floor: floor, ceil: ceil, boomPct: boomPct, hist: hist,
+          mean: mean, floor: floor, ceil: ceil, boomPct: boomPct, sd: sd, hist: hist,
+          solidPct: p.model ? Math.round(p.model.solid * 100) : null,
           breakdown: { basePts: basePts, fdPts: fdPts, tepPts: tepPts, bigPts: bigPts, twoPts: twoPts, milePts: milePts }
         };
         state.mcCache[key] = out;
@@ -1312,7 +1365,7 @@
 
       function buildStrictTelemetryPayload() {
         var rows = state.radar.players.map(function (p) {
-          var v = computeV31(p);
+          var v = breakoutOf(p);
           var mc = runMonteCarlo(p);
           var act = state.actuals[p.id] !== undefined ? Number(state.actuals[p.id]) : (p.actualThuFri !== undefined ? p.actualThuFri : null);
           return {
@@ -1327,7 +1380,7 @@
         return {
           schema_version: "gridironos_player_stats_only_v6",
           week: state.cloudFeed.week || 16,
-          engine_version: "V3.1",
+          engine_version: state.cloudFeed.engine || "V3.1",
           scoring_preset: state.scoring.id || "custom",
           players: rows
         };
@@ -1347,7 +1400,7 @@
         if (dotConn) dotConn.className = state.isLive ? "dot dot-emerald" : "dot dot-amber";
 
         var sub = document.getElementById("header-league-sub");
-        if (sub) sub.textContent = state.leagueName + " • Breakout Radar V3.1, Lineup Optimizer, Draft & CHOPBLOCK";
+        if (sub) sub.textContent = state.leagueName + " • Breakout Radar, Lineup Optimizer, Draft & CHOPBLOCK";
 
         var cf = document.getElementById("cloud-feed-badge");
         if (cf) {
@@ -1367,6 +1420,7 @@
         else if (state.activeTab === "roster") renderLineupTab();
         else if (state.activeTab === "redraft" || state.activeTab === "dynasty") renderDraftTab(state.activeTab);
         else if (state.activeTab === "chop") renderChopTab();
+        else if (state.activeTab === "accuracy") renderAccuracyTab();
       }
 
       /* =======================================================================
@@ -1375,7 +1429,7 @@
       function renderBreakoutTab(rowsOnly) {
         var r = state.radar;
         var enriched = r.players.map(function (p) {
-          var v = computeV31(p);
+          var v = breakoutOf(p);
           var mc = runMonteCarlo(p);
           var fpoe = Number((p.s_ppg - p.s_xfp).toFixed(1));
           var act = state.actuals[p.id] !== undefined ? state.actuals[p.id] : (r.showThuFriActuals && p.actualThuFri !== undefined ? p.actualThuFri : null);
@@ -1477,7 +1531,7 @@
             + '<td class="text-center mono" style="font-size:11px;color:#cbd5e1;">' + usageStr + "</td>"
             + '<td class="text-center mono" style="font-size:12px;font-weight:800;' + fpoeColor + '">' + (item.fpoe > 0 ? "+" : "") + item.fpoe + "</td>"
             + '<td class="text-center mono" style="font-size:12px;"><span style="color:#94a3b8;">' + item.mc.floor + '</span> / <strong style="color:#fff;font-size:13px;">' + item.mc.mean + '</strong> / <span style="color:#34d399;">' + item.mc.ceil + "</span></td>"
-            + '<td class="text-center mono" style="font-size:12px;font-weight:800;color:' + (item.mc.boomPct >= 45 ? "#34d399" : "#cbd5e1") + ';">' + item.mc.boomPct + "%</td>"
+            + '<td class="text-center mono" style="font-size:12px;font-weight:800;color:' + (item.mc.boomPct >= 45 ? "#34d399" : "#cbd5e1") + ';">' + item.mc.boomPct + "%" + (item.mc.solidPct !== null ? '<div style="font-size:10px;font-weight:600;color:' + (item.mc.solidPct >= 70 ? "#34d399" : "#64748b") + ';">Solid ' + item.mc.solidPct + "%</div>" : "") + "</td>"
             + '<td class="text-right"><input type="number" step="0.1" class="input input-sm" data-action="edit-actual" data-id="' + p.id + '" value="' + actVal + '" placeholder="—" />' + diffHtml + "</td>"
             + "</tr>";
         }).join("");
@@ -1504,7 +1558,7 @@
 
           + '<div class="card card-pad stack" style="gap:10px;">'
           + '<div class="row-between">'
-          + '<div class="row"><span class="badge badge-emerald">⚡ Engine: Breakout Radar V3.1 • Hard-Baked</span><span class="kpi-sub">All 6 breakout rules permanently active</span></div>'
+          + '<div class="row"><span class="badge badge-emerald">⚡ Engine: ' + (state.cloudFeed.engine === "V4" ? "Breakout Radar V4" : "Breakout Radar V3.1 (sample)") + '</span><span class="kpi-sub">' + (state.cloudFeed.engine === "V4" ? "Retrains on every finished game" : "Learned odds load with the live feed") + '</span></div>'
           + '<input type="text" class="input" data-action="search-radar" value="' + esc(r.search) + '" placeholder="Search player or team..." style="max-width:220px;padding:5px 10px;font-size:12px;" />'
           + "</div>"
           + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">'
@@ -1526,11 +1580,11 @@
 
           + '<div class="card"><div class="table-wrap"><table><thead><tr>'
           + "<th>Player / Location / Matchup</th>"
-          + '<th class="text-center"><span class="tip" data-tip="0-99 Breakout Likelihood Index (78+ SMASH, 68-77 FLAG, <68 NO FLAG). Separate from fantasy points.">V3.1 Score &#9432;</span></th>'
+          + '<th class="text-center"><span class="tip" data-tip="0-99, read from the odds of a boom game: 68 = 28% odds (FLAG), 78 = 40% odds (SMASH). An average player booms about 12% of the time.">Breakout Score &#9432;</span></th>'
           + '<th class="text-center"><span class="tip" data-tip="WOPR = Weighted Opportunity Rating. TPRR = Targets Per Route Run (26%+ is elite).">WOPR / TPRR &#9432;</span></th>'
           + '<th class="text-center"><span class="tip" data-tip="Fantasy Points Over Expected. Negative FPOE (-1.5 or lower) signals positive TD/yard regression ahead.">FPOE &#9432;</span></th>'
-          + '<th class="text-center"><span class="tip" data-tip="2,000-Trial Monte Carlo projection under your active Scoring Matrix: Floor (20th pct) / Mean / Ceiling (85th pct).">Floor / Mean / Ceil &#9432;</span></th>'
-          + '<th class="text-center"><span class="tip" data-tip="Chance of a big week under your scoring: QB ' + boomBar("QB", state.scoring) + "+, RB " + boomBar("RB", state.scoring) + "+, WR " + boomBar("WR", state.scoring) + "+, TE " + boomBar("TE", state.scoring) + '+ points.">Boom % &#9432;</span></th>'
+          + '<th class="text-center"><span class="tip" data-tip="Projected points in your league scoring, with the range the player should land in about 9 times out of 10.">Low / Projected / High (90%) &#9432;</span></th>'
+          + '<th class="text-center"><span class="tip" data-tip="Chance of a big week under your scoring: QB ' + boomBar("QB", state.scoring) + "+, RB " + boomBar("RB", state.scoring) + "+, WR " + boomBar("WR", state.scoring) + "+, TE " + boomBar("TE", state.scoring) + '+ points. Solid = chance of a game you were happy to start (full PPR: QB 18+, RB/WR 12+, TE 9+).">Boom / Solid &#9432;</span></th>'
           + '<th class="text-right">Actual Wk ' + wkNum + '</th>'
           + "</tr></thead><tbody id=\"radar-tbody\">" + rowsHtml + "</tbody></table></div></div></div>";
 
@@ -1540,6 +1594,34 @@
       /* =======================================================================
          9. TAB 2 — MY LINEUP OPTIMIZER
          ======================================================================= */
+      function confidenceLine(x, y) {
+        var hi = x.mc.mean >= y.mc.mean ? x : y;
+        var c = startConfidence(x.mc, y.mc);
+        var lab = confidenceLabel(c);
+        return '<div class="row-between" style="font-size:13px;"><span>Start <strong style="color:#fff;">' + esc(hi.p.name) + '</strong></span><span class="badge ' + lab[1] + '">' + lab[0] + " • " + Math.round(c * 100) + "% confident</span></div>";
+      }
+
+      // Start/sit: compare any two players, your roster first
+      function compareCard() {
+        var list = state.radar.players.map(function (p) { return { p: p, mc: runMonteCarlo(p) }; })
+          .filter(function (x) { return isFinite(x.mc.mean); })
+          .sort(function (a, b) { return (b.p.loc === "MINE") - (a.p.loc === "MINE") || b.mc.mean - a.mc.mean; }).slice(0, 220);
+        if (list.length < 2) return "";
+        function get(id, other) { return list.find(function (x) { return x.p.id === id; }) || list.find(function (x) { return !other || x.p.id !== other.p.id; }); }
+        var a = get(state.compare.a, null);
+        var b = get(state.compare.b, a);
+        function sel(side, cur) {
+          return '<select class="select" data-action="compare-pick" data-side="' + side + '" aria-label="Player ' + side.toUpperCase() + '">' + list.map(function (x) {
+            return '<option value="' + esc(x.p.id) + '"' + (x === cur ? " selected" : "") + ">" + (x.p.loc === "MINE" ? "★ " : "") + esc(x.p.name) + " (" + x.p.pos + ") " + x.mc.mean + "</option>";
+          }).join("") + "</select>";
+        }
+        function line(x) { return '<div class="row-between" style="font-size:12px;"><strong>' + esc(x.p.name) + '</strong><span class="mono">' + x.mc.floor + " to " + x.mc.ceil + ', projected <strong style="color:#38bdf8;">' + x.mc.mean + "</strong></span></div>"; }
+        return '<div class="card card-pad stack"><div style="font-weight:800;color:#38bdf8;font-size:13px;">Start or Sit?</div>'
+          + sel("a", a) + sel("b", b) + line(a) + line(b)
+          + (a === b ? '<div class="kpi-sub">Pick two different players.</div>' : confidenceLine(a, b))
+          + '<div class="kpi-sub">80%+ calls have been right about 85% of the time in blind tests. Close calls really are close to a coin flip.</div></div>';
+      }
+
       function lineupSlots(f) {
         f = f || { slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: 3, SFLEX: 0 } };
         var defs = [];
@@ -1568,7 +1650,7 @@
 
         // Score all rostered players with Monte Carlo and sort by projected Mean
         var pool = myPlayers.map(function (p) {
-          return { p: p, mc: runMonteCarlo(p), v: computeV31(p) };
+          return { p: p, mc: runMonteCarlo(p), v: breakoutOf(p) };
         }).sort(function (a, b) { return b.mc.mean - a.mc.mean; });
 
         var usedIds = {};
@@ -1596,10 +1678,12 @@
         var benchList = pool.filter(function (item) { return !usedIds[item.p.id]; });
 
         var totMean = starters.reduce(function (s, x) { return s + x.mc.mean; }, 0).toFixed(1);
-        var totFloor = starters.reduce(function (s, x) { return s + x.mc.floor; }, 0).toFixed(1);
-        var totCeil = starters.reduce(function (s, x) { return s + x.mc.ceil; }, 0).toFixed(1);
+        // Bad and good games partly cancel out across a lineup, so its range is narrower than the players' ranges added up
+        var meanSum = starters.reduce(function (s, x) { return s + x.mc.mean; }, 0);
+        var totFloor = (meanSum - Math.sqrt(starters.reduce(function (s, x) { return s + Math.pow(x.mc.mean - x.mc.floor, 2); }, 0))).toFixed(1);
+        var totCeil = (meanSum + Math.sqrt(starters.reduce(function (s, x) { return s + Math.pow(x.mc.ceil - x.mc.mean, 2); }, 0))).toFixed(1);
 
-        var bannerHtml = '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP AUTO-BUILT (' + esc(state.leagueName) + ')</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Top ' + starters.length + ' starters automatically slotted by 2,000-trial Monte Carlo Mean under <strong>' + esc(state.scoring.shortName) + '</strong>.</div></div><button type="button" class="btn btn-sm btn-cyan" data-action="switch-tab" data-tab="breakout">Scout Waiver Wire →</button></div>';
+        var bannerHtml = '<div class="alert-box alert-success"><div><strong style="color:#6ee7b7;">✓ OPTIMAL LINEUP AUTO-BUILT (' + esc(state.leagueName) + ')</strong><div style="font-size:12px;color:#e2e8f0;margin-top:2px;">Top ' + starters.length + ' starters automatically slotted by projected points under <strong>' + esc(state.scoring.shortName) + '</strong>.</div></div><button type="button" class="btn btn-sm btn-cyan" data-action="switch-tab" data-tab="breakout">Scout Waiver Wire →</button></div>';
 
         var starterRows = starters.map(function (s) {
           return '<tr class="clickable" data-action="inspect-player" data-id="' + s.p.id + '">'
@@ -1633,8 +1717,8 @@
         var h2hHtml = "";
         if (flexStarter && topBenchFlex) {
           var diff = Number((flexStarter.mc.mean - topBenchFlex.mc.mean).toFixed(1));
-          h2hHtml = '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong>' + esc(flexStarter.p.name) + " (" + flexStarter.p.pos + ", " + flexStarter.p.team + " " + flexStarter.p.opp + ')</strong><span class="badge badge-emerald">START (' + flexStarter.slot + ')</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + flexStarter.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flexStarter.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + flexStarter.mc.ceil + "</div></div></div></div>"
-            + '<div class="kpi-box"><div class="row-between"><strong>' + esc(topBenchFlex.p.name) + " (" + topBenchFlex.p.pos + ", " + topBenchFlex.p.team + " " + topBenchFlex.p.opp + ')</strong><span class="badge badge-slate">BENCH (' + (diff >= 0 ? "-" : "+") + Math.abs(diff) + ' pts)</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Floor</div><div class="mono" style="font-weight:800;">' + topBenchFlex.mc.floor + '</div></div><div><div class="kpi-label">Mean</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + topBenchFlex.mc.mean + '</div></div><div><div class="kpi-label">Ceil</div><div class="mono" style="font-weight:800;color:#34d399;">' + topBenchFlex.mc.ceil + "</div></div></div></div>";
+          h2hHtml = '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="row-between"><strong>' + esc(flexStarter.p.name) + " (" + flexStarter.p.pos + ", " + flexStarter.p.team + " " + flexStarter.p.opp + ')</strong><span class="badge badge-emerald">START (' + flexStarter.slot + ')</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Low</div><div class="mono" style="font-weight:800;">' + flexStarter.mc.floor + '</div></div><div><div class="kpi-label">Projected</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + flexStarter.mc.mean + '</div></div><div><div class="kpi-label">High</div><div class="mono" style="font-weight:800;color:#34d399;">' + flexStarter.mc.ceil + "</div></div></div></div>"
+            + '<div class="kpi-box"><div class="row-between"><strong>' + esc(topBenchFlex.p.name) + " (" + topBenchFlex.p.pos + ", " + topBenchFlex.p.team + " " + topBenchFlex.p.opp + ')</strong><span class="badge badge-slate">BENCH (' + (diff >= 0 ? "-" : "+") + Math.abs(diff) + ' pts)</span></div><div class="three-col" style="margin-top:8px;text-align:center;"><div><div class="kpi-label">Low</div><div class="mono" style="font-weight:800;">' + topBenchFlex.mc.floor + '</div></div><div><div class="kpi-label">Projected</div><div class="mono" style="font-weight:900;color:#38bdf8;">' + topBenchFlex.mc.mean + '</div></div><div><div class="kpi-label">High</div><div class="mono" style="font-weight:800;color:#34d399;">' + topBenchFlex.mc.ceil + "</div></div></div></div>";
         } else {
           h2hHtml = '<div class="kpi-box" style="font-size:12px;color:#94a3b8;">Add or sync more RB/WR/TE depth to compare your closest FLEX start/sit decision head-to-head.</div>';
         }
@@ -1642,20 +1726,21 @@
         var html = '<div class="stack">'
           + bannerHtml
           + '<div class="kpi-grid">'
-          + '<div class="kpi-box"><div class="kpi-label">Starter Total Mean</div><div class="kpi-val" style="color:#38bdf8;">' + totMean + "</div></div>"
-          + '<div class="kpi-box"><div class="kpi-label">Starter Floor (20%)</div><div class="kpi-val" style="color:#cbd5e1;">' + totFloor + "</div></div>"
-          + '<div class="kpi-box"><div class="kpi-label">Starter Ceiling (85%)</div><div class="kpi-val" style="color:#34d399;">' + totCeil + "</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Projected Lineup Points</div><div class="kpi-val" style="color:#38bdf8;">' + totMean + "</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Lineup Low (90%)</div><div class="kpi-val" style="color:#cbd5e1;">' + totFloor + "</div></div>"
+          + '<div class="kpi-box"><div class="kpi-label">Lineup High (90%)</div><div class="kpi-val" style="color:#34d399;">' + totCeil + "</div></div>"
           + '<div class="kpi-box"><div class="kpi-label">My Roster Count</div><div class="kpi-val" style="color:#f59e0b;">' + myPlayers.length + "</div></div>"
           + "</div>"
           + '<div class="two-col">'
           + '<div class="stack">'
-          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for Monte Carlo Sim</span></div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Floor / Mean / Ceil</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
+          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for details</span></div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Low / Projected / High</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
           + '<div class="card"><div class="card-header"><strong>Bench (' + benchList.length + ')</strong></div><div class="table-wrap"><table><tbody>' + benchRows + "</tbody></table></div></div>"
           + "</div>"
-          + '<div class="card card-pad stack">'
+          + '<div class="stack"><div class="card card-pad stack">'
           + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">Closest FLEX Start/Sit Decision (' + esc(state.scoring.shortName) + ")</div>"
           + h2hHtml
-          + "</div></div></div>";
+          + (flexStarter && topBenchFlex ? confidenceLine(flexStarter, topBenchFlex) : "")
+          + "</div>" + compareCard() + "</div></div></div>";
 
         document.getElementById("app-viewport").innerHTML = html;
       }
@@ -1880,6 +1965,16 @@
             + (ch.updated ? " Updated " + new Date(ch.updated).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + "." : "");
 
         // Best unowned players by this week's projection (skipping anyone without a Sleeper ID, since ownership can't be checked), with bids sized to the FAAB left in the league
+        // Replacement level = the last player teams still in it would need to start at each position this week
+        var fmtNow = getDraftFormat("redraft");
+        var liveFmt = { teams: Math.max(2, alive.length), slots: fmtNow.slots };
+        var weekly = { QB: [], RB: [], WR: [], TE: [] };
+        state.radar.players.forEach(function (p) { if (weekly[p.pos]) weekly[p.pos].push(runMonteCarlo(p).mean || 0); });
+        var replacement = {};
+        Object.keys(weekly).forEach(function (pos) {
+          var l = weekly[pos].sort(function (a, b) { return b - a; });
+          replacement[pos] = l.length ? l[Math.min(l.length, Math.round(draftDemand(pos, liveFmt))) - 1] : 0;
+        });
         var targets = state.radar.players.filter(function (p) {
           var inj = String(p.injury_status || "").toUpperCase();
           return p.loc === "FA" && (!ch.live || p.sleeper_id) && ["IR", "OUT", "PUP", "SUS", "SUSPENDED"].indexOf(inj) === -1;
@@ -1887,14 +1982,14 @@
           .filter(function (x) { return isFinite(x.mc.mean) && x.mc.mean > 0; })
           .map(function (x) {
             // Points above a replacement starter at the position, so quarterbacks don't crowd out everyone in 1-QB leagues
-            x.edge = x.mc.mean - draftBaseline(x.p.pos, state.scoring, getDraftFormat("redraft")) / 17;
+            x.edge = x.mc.mean - (replacement[x.p.pos] || 0);
             return x;
           }).sort(function (a, b) { return b.edge - a.edge; }).slice(0, 5);
         function bidBox(label, amount, color) {
           return '<div><div class="kpi-label">' + label + '</div><div class="mono" style="font-weight:800;' + color + '">$' + Math.max(0, Math.min(myFaab, Math.round(amount))) + "</div></div>";
         }
         var targetsHtml = targets.map(function (x) {
-          var share = Math.min(0.45, Math.max(0.03, (x.edge + 2) / 25));
+          var share = Math.min(0.45, Math.max(0.03, (x.edge + 6) / 25));
           var win = Math.max(rivalMax, myFaab * 0.25) * share;
           return '<div class="kpi-box"><div class="row-between"><strong>' + esc(x.p.name) + " (" + x.p.pos + ", " + x.p.team + ')</strong><span class="badge badge-emerald">' + x.mc.mean + " PROJ</span></div>"
             + (myFaab > 0 ? '<div class="three-col" style="margin-top:8px;text-align:center;">' + bidBox("Safe", win * 0.78, "") + bidBox("Winning", win, "color:#34d399;") + bidBox("Aggressive", win * 1.2, "color:#f59e0b;") + "</div>" : "")
@@ -1939,13 +2034,58 @@
       }
 
       /* =======================================================================
+         11B. ACCURACY: WEEKLY REPORT CARD
+         ======================================================================= */
+      function renderAccuracyTab() {
+        var A = state.accuracy;
+        var view = document.getElementById("app-viewport");
+        if (!A || (!(A.live || []).length && !(A.backtest || []).length)) {
+          view.innerHTML = '<div class="card card-pad" style="text-align:center;color:#94a3b8;">No report card available yet.</div>';
+          return;
+        }
+        var live = A.live || [];
+        var test = A.backtest || [];
+        function sum(rows, k) { return rows.reduce(function (s, r) { return s + (r[k] || 0); }, 0); }
+        function pct(a, b) { return b ? Math.round((a / b) * 100) + "%" : "—"; }
+        function kpis(rows) {
+          function box(label, val, sub) { return '<div class="kpi-box"><div class="kpi-label">' + label + '</div><div class="kpi-val" style="color:#34d399;">' + val + '</div><div class="kpi-sub">' + sub + "</div></div>"; }
+          return '<div class="kpi-grid">'
+            + box("Breakout Flags That Boomed", pct(sum(rows, "flag_hits"), sum(rows, "flags")), "SMASH only: " + pct(sum(rows, "smash_hits"), sum(rows, "smash")) + ". Any player: " + pct(sum(rows, "booms"), sum(rows, "players")))
+            + box("Solid Calls That Hit (70%+)", pct(sum(rows, "solid_hits"), sum(rows, "solid")), sum(rows, "solid_hits") + " of " + sum(rows, "solid") + " calls")
+            + box("Landed Inside the 90% Range", pct(sum(rows, "in_range"), sum(rows, "players")), "Goal: 90%")
+            + box("Confident Start/Sits (80%+)", pct(sum(rows, "sure_right"), sum(rows, "sure")), "All start/sits: " + pct(sum(rows, "pairs_right"), sum(rows, "pairs")))
+            + "</div>";
+        }
+        function table(rows) {
+          return '<div class="table-wrap"><table><thead><tr><th>Week</th><th class="text-right">Flags</th><th class="text-right">Smash</th><th class="text-right">Solid</th><th class="text-right">In Range</th><th class="text-right">Avg Miss</th></tr></thead><tbody>'
+            + rows.slice().sort(function (a, b) { return b.week - a.week; }).map(function (r) {
+              function c(a, b) { return '<td class="text-right mono">' + pct(a, b) + ' <span style="color:#64748b;font-size:10px;">' + a + "/" + b + "</span></td>"; }
+              return "<tr><td><strong>Wk " + r.week + "</strong></td>" + c(r.flag_hits, r.flags) + c(r.smash_hits, r.smash) + c(r.solid_hits, r.solid)
+                + '<td class="text-right mono">' + pct(r.in_range, r.players) + '</td><td class="text-right mono">' + (r.miss_n ? (r.miss_sum / r.miss_n).toFixed(1) + " pts" : "—") + "</td></tr>";
+            }).join("") + "</tbody></table></div>";
+        }
+        var oldFlags = sum(live, "v31_flags");
+        view.innerHTML = '<div class="stack">'
+          + '<div class="card"><div class="card-header"><strong>Live Results, ' + A.season + '</strong><span class="badge badge-emerald">LOCKED BEFORE KICKOFF</span></div><div class="card-pad stack">'
+          + (live.length
+            ? kpis(live) + (oldFlags ? '<div class="kpi-sub">The old V3.1 formula on the same weeks: ' + pct(sum(live, "v31_hits"), oldFlags) + " of its flags boomed.</div>" : "") + table(live)
+            : '<div style="font-size:13px;color:#94a3b8;">No live weeks graded yet. Results are added every Tuesday after the games finish.</div>')
+          + "</div></div>"
+          + (test.length ? '<div class="card"><div class="card-header"><strong>Blind Test, ' + A.season + '</strong><span class="badge badge-slate">TRAINED ON EARLIER SEASONS ONLY</span></div><div class="card-pad stack">'
+            + '<div style="font-size:12px;color:#94a3b8;">What the model would have said each week, without seeing any ' + A.season + " results in training. Average miss: " + (sum(test, "miss_sum") / Math.max(1, sum(test, "miss_n"))).toFixed(1) + " points, versus " + (sum(test, "avg_miss_sum") / Math.max(1, sum(test, "miss_n"))).toFixed(1) + " for simply using season averages.</div>"
+            + kpis(test) + table(test) + "</div></div>" : "")
+          + '<div class="card card-pad" style="font-size:12px;color:#94a3b8;">Graded in full PPR. A boom game is QB 24+, RB/WR 18+, TE 14+. A solid game is QB 18+, RB/WR 12+, TE 9+. Trained on ' + Number(A.trained_games || 0).toLocaleString() + " player-games and retrained as new games finish.</div>"
+          + "</div>";
+      }
+
+      /* =======================================================================
          12. SLIDE-OVER: 2,000-TRIAL MONTE CARLO INSPECTOR DRAWER
          ======================================================================= */
       function openInspector(pid, forceSim) {
         var p = state.radar.players.find(function (x) { return x.id === pid; });
         if (!p) return;
         state.inspectedId = pid;
-        var v = computeV31(p);
+        var v = breakoutOf(p);
         var mc = runMonteCarlo(p, forceSim);
 
         var tagsHtml = v.tags.length
@@ -1964,14 +2104,15 @@
           + '<div class="drawer-panel" data-stop="true">'
           + '<div class="card-header"><div><div class="mono" style="font-size:11px;color:#38bdf8;">' + p.pos + " • " + p.team + " " + p.opp + '</div><div style="font-size:18px;font-weight:900;color:#fff;">' + esc(p.name) + '</div></div><button type="button" class="btn btn-xs" data-action="close-inspector">✕</button></div>'
           + '<div class="modal-body stack">'
-          + '<div class="kpi-box" style="border-color:rgba(245,158,11,0.45);"><div class="row-between"><div><div class="kpi-label" style="color:#fcd34d;">Breakout Radar V3.1 Index</div><div class="row" style="margin-top:6px;">' + tagsHtml + '</div></div><div class="mono" style="font-size:28px;font-weight:900;color:#34d399;">' + v.score.toFixed(1) + "</div></div></div>"
+          + '<div class="kpi-box" style="border-color:rgba(245,158,11,0.45);"><div class="row-between"><div><div class="kpi-label" style="color:#fcd34d;">Breakout Score</div><div class="row" style="margin-top:6px;">' + tagsHtml + '</div></div><div class="mono" style="font-size:28px;font-weight:900;color:#34d399;">' + v.score.toFixed(1) + "</div></div></div>"
           + '<div class="kpi-box stack" style="gap:10px;">'
-          + '<div class="row-between"><span style="font-size:12px;font-weight:800;color:#38bdf8;">2,000-Trial Monte Carlo (' + esc(state.scoring.shortName) + ')</span><button type="button" class="btn btn-xs btn-cyan-solid" data-action="rerun-sim" data-id="' + p.id + '">↻ Re-Run Sim</button></div>'
+          + '<div class="row-between"><span style="font-size:12px;font-weight:800;color:#38bdf8;">Projected Points (' + esc(state.scoring.shortName) + ')</span><button type="button" class="btn btn-xs btn-cyan-solid" data-action="rerun-sim" data-id="' + p.id + '">↻ Re-Run Sim</button></div>'
           + '<div class="three-col" style="text-align:center;">'
-          + '<div class="kpi-box" style="padding:8px;"><div class="kpi-label">Floor (20%)</div><div class="mono" style="font-size:18px;font-weight:800;">' + mc.floor + "</div></div>"
+          + '<div class="kpi-box" style="padding:8px;"><div class="kpi-label">Low (90%)</div><div class="mono" style="font-size:18px;font-weight:800;">' + mc.floor + "</div></div>"
           + '<div class="kpi-box" style="padding:8px;border-color:rgba(56,189,248,0.5);"><div class="kpi-label" style="color:#38bdf8;">Mean</div><div class="mono" style="font-size:18px;font-weight:900;color:#fff;">' + mc.mean + "</div></div>"
-          + '<div class="kpi-box" style="padding:8px;border-color:rgba(52,211,153,0.45);"><div class="kpi-label" style="color:#34d399;">Ceiling (85%)</div><div class="mono" style="font-size:18px;font-weight:800;color:#34d399;">' + mc.ceil + "</div></div>"
+          + '<div class="kpi-box" style="padding:8px;border-color:rgba(52,211,153,0.45);"><div class="kpi-label" style="color:#34d399;">High (90%)</div><div class="mono" style="font-size:18px;font-weight:800;color:#34d399;">' + mc.ceil + "</div></div>"
           + "</div>"
+          + (p.model ? '<div class="row" style="gap:6px;"><span class="badge badge-amber">Boom ' + mc.boomPct + '%</span><span class="badge badge-emerald">Solid game ' + mc.solidPct + "%</span></div>" : "")
           + '<div class="hist-wrap">' + histHtml + "</div>"
           + "</div>"
           + '<div class="kpi-box stack" style="gap:6px;font-size:12px;">'
@@ -2154,11 +2295,11 @@
          14. 5-STEP INTERACTIVE FIRST-TIME USER WALKTHROUGH
          ======================================================================= */
       var TOUR_STEPS = [
-        { tab: "breakout", title: "1. Welcome & Zero-PII Promise", text: "GridironOS V6.1 combines Breakout Radar V3.1, a 2,000-Trial Monte Carlo Lineup Optimizer, Redraft & Dynasty Draft Rooms, and a Chop War Room. No signup, no email, and zero personal data is ever collected—only anonymous NFL player stats." },
-        { tab: "breakout", title: "2. Reading Breakout Radar V3.1", text: "The 0-99 V3.1 Score is a breakout likelihood index (78+ SMASH, 68-77 FLAG, <68 NO FLAG). Alongside it, Floor / Mean / Ceil shows projected fantasy points under your league's exact scoring rules, plus WOPR, TPRR, and FPOE buy-low signals." },
-        { tab: "breakout", title: "3. Hard-Baked V3.1 Engine & Location Filters", text: "All 6 V3.1 breakout signals (Role Takeover 70/30, TPRR Surge, Bounce-Back Guard, Cross-Position Vacancy, WR Gadget Rush, and Elite Rush/Slot Immunity) are permanently hard-baked. Use the Location pills (My Roster, Free Agents, Mine + FA) to hide rival-owned players and spot waiver gems." },
-        { tab: "breakout", title: "4. Custom Scoring Matrix & Monte Carlo Inspector", text: "Click Scoring in the top header to switch presets (Full PPR, Half PPR, Super TEP + Big Play, Dynasty SFLEX) or edit individual rules. Click any player row to open the 2,000-Trial Monte Carlo histogram and expected points breakdown." },
-        { tab: "roster", title: "5. Connect Sleeper, ESPN, or Yahoo", text: "Click Connect League to sync your live Sleeper or ESPN rosters, auto-import scoring rules, and populate My Lineup, Redraft/Dynasty Draft Rooms, and the Chop War Room automatically." }
+        { tab: "breakout", title: "1. Welcome", text: "GridironOS finds breakout players, projects points in your league's scoring, builds your lineup, and helps you draft. No signup and no personal data collected, only anonymous NFL player stats." },
+        { tab: "breakout", title: "2. Reading the Breakout Radar", text: "The 0-99 score comes from the odds of a boom game (78+ SMASH, 68-77 FLAG). Solid % is the chance of a game you'd be happy to start. Low / Projected / High is the range a player should land in about 9 times out of 10." },
+        { tab: "breakout", title: "3. Filters", text: "Use the location pills (My Roster, Free Agents, Mine + FA) to hide players on other teams and spot waiver pickups. Under the Radar marks players with real boom odds who haven't been scoring like it." },
+        { tab: "breakout", title: "4. Your Scoring", text: "Click Scoring in the header to switch presets or edit individual rules. Click any player to see their full range and where the points come from." },
+        { tab: "roster", title: "5. Connect Your League", text: "Connect Sleeper, ESPN or a public MFL league to pull rosters and scoring. My Lineup then sets your starters and shows how confident each start/sit call is. The Accuracy tab shows how those calls have been doing." }
       ];
 
       function renderTour(stepIdx) {
@@ -2378,6 +2519,15 @@
         return activateLeague(found.uid, true);
       }
 
+      async function loadAccuracy() {
+        try {
+          var res = await fetch("./data/accuracy.json", { cache: "no-store" });
+          if (!res.ok) return;
+          state.accuracy = await res.json();
+          if (state.activeTab === "accuracy") renderAccuracyTab();
+        } catch (e) {}
+      }
+
       async function loadCloudFeed() {
         try {
           var res = await fetch("./data/weekly_radar.json", { cache: "no-store" });
@@ -2392,7 +2542,7 @@
               return p;
             });
             applySavedLocations();
-            state.cloudFeed = { isLive: true, week: json.week || 16, label: "CLOUD FEED LIVE • WK " + (json.week || 16) };
+            state.cloudFeed = { isLive: true, week: json.week || 16, label: "CLOUD FEED LIVE • WK " + (json.week || 16), engine: json.players[0].model ? "V4" : "V3.1", startsitSlope: json.startsit_slope || null };
             if (!state.chop.live) state.chop.week = state.cloudFeed.week;
             state.mcCache = {};
             renderAll();
@@ -2932,9 +3082,9 @@
       }
 
       function exportPredictionsCsv() {
-        var lines = ["Player,Pos,Team,Opp,V31_Score,Floor,Mean,Ceiling,Actual_Wk" + (state.cloudFeed.week || 16)];
+        var lines = ["Player,Pos,Team,Opp,Breakout_Score,Low_90,Projected,High_90,Actual_Wk" + (state.cloudFeed.week || 16)];
         state.radar.players.forEach(function (p) {
-          var v = computeV31(p);
+          var v = breakoutOf(p);
           var mc = runMonteCarlo(p);
           var act = state.actuals[p.id] !== undefined ? state.actuals[p.id] : "";
           lines.push('"' + p.name + '",' + p.pos + "," + p.team + ',"' + p.opp + '",' + v.score + "," + mc.floor + "," + mc.mean + "," + mc.ceil + "," + act);
@@ -3222,6 +3372,9 @@
           else state.actuals[id] = Number(el.value);
           saveLS(KEY_ACTUALS, state.actuals);
           renderBreakoutTab();
+        } else if (action === "compare-pick") {
+          state.compare[el.getAttribute("data-side")] = el.value;
+          renderLineupTab();
         } else if (action === "set-draft-slot") {
           var sm = el.getAttribute("data-mode");
           state.draft[sm].slot = Number(el.value) || 1;
@@ -3268,6 +3421,7 @@
             savedLeague = restoreSavedLeague();
           }
           loadDraftPool();
+          loadAccuracy();
           renderAll();
           loadCloudFeed().then(function () {
             if (savedLeague && savedLeague.platform === "sleeper" && savedLeague.sleeperLeagueId) {

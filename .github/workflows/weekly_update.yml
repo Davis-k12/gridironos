@@ -52,6 +52,10 @@ jobs:
         if: github.event.schedule == '0 12 * * 2' || inputs.run_tuesday_grade == true
         run: python scripts/grade_and_recalibrate.py
 
+      - name: Self-tune the projection model (Tuesday or manual)
+        if: github.event.schedule == '0 12 * * 2' || inputs.run_tuesday_grade == true
+        run: python scripts/tune_model.py
+
       - name: Build full-league weekly_radar.json (~400 active players)
         if: github.event.schedule != '0 10 * * *'
         run: |
