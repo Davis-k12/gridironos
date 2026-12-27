@@ -2,7 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="GridironOS" />
   <title>GridironOS V6.1 — Production Shareable Edition</title>
   <style>
     /* =========================================================================
@@ -590,12 +598,14 @@
           <span id="conn-btn-label" class="truncate" style="max-width:130px;">Connect League</span>
         </button>
         <button type="button" class="btn btn-emerald btn-sm" data-action="share-app">Share App</button>
+        <button type="button" id="install-btn" class="btn btn-cyan-solid btn-sm" data-action="install-app">Install App</button>
       </div>
     </div>
     <div id="league-tabs-bar" class="league-bar hidden" aria-label="Synced Leagues"></div>
   </header>
 
   <!-- Main Workspace Viewport -->
+  <div id="offline-bar" class="hidden" role="status" style="background:#422006;color:#fcd34d;padding:8px 16px;font-size:12px;font-weight:700;text-align:center;"></div>
   <main id="app-viewport" class="main-viewport"></main>
 
   <!-- Toast Container -->
@@ -2597,11 +2607,45 @@
         } catch (e) {}
       }
 
-      async function loadCloudFeed() {
+      var feedCheckedAt = 0;
+      function showOffline(off, updated) {
+        state.offline = off;
+        var bar = document.getElementById("offline-bar");
+        if (!bar) return;
+        var when = updated || state.cloudFeed.updated;
+        bar.textContent = off
+          ? "Offline. Showing scores saved " + (when ? new Date(when).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "earlier") + ". Injury news and league scores may be out of date."
+          : "";
+        bar.classList.toggle("hidden", !off);
+        if (state.cloudFeed.isLive) {
+          state.cloudFeed.label = (off ? "SAVED SCORES • WK " : "CLOUD FEED LIVE • WK ") + state.cloudFeed.week;
+          var badge = document.getElementById("cloud-feed-badge");
+          if (badge) badge.textContent = state.cloudFeed.label;
+        }
+      }
+
+      // An installed app can stay open for days, so look for new scores whenever it comes back on screen
+      function refreshIfOld() {
+        if (document.hidden || Date.now() - feedCheckedAt < (state.offline ? 20 : 600) * 1000) return;
+        var f = document.activeElement;
+        if (f && ["INPUT", "SELECT", "TEXTAREA"].indexOf(f.tagName) !== -1) return;
+        var wasOffline = state.offline;
+        feedCheckedAt = Date.now();
+        loadCloudFeed(true).then(function () {
+          if (state.offline) return;
+          if (state.live.byId) applyLiveStatus();
+          loadLiveStatus(wasOffline);
+        });
+      }
+
+      async function loadCloudFeed(onlyIfNew) {
         try {
           var res = await fetch("./data/weekly_radar.json", { cache: "no-store" });
           if (!res.ok) return;
           var json = await res.json();
+          feedCheckedAt = Date.now();
+          showOffline(res.headers.get("x-gridironos-saved") === "1" || navigator.onLine === false, json.updated_utc);
+          if (onlyIfNew && json.updated_utc === state.cloudFeed.updated) return;
           if (json && Array.isArray(json.players) && json.players.length > 0) {
             state.radar.players = json.players.map(function (p) {
               var st = String(p.injury_status || "").toUpperCase();
@@ -2611,11 +2655,11 @@
               return p;
             });
             applySavedLocations();
-            state.cloudFeed = { isLive: true, week: json.week || 16, label: "CLOUD FEED LIVE • WK " + (json.week || 16), engine: json.players[0].model ? "V4" : "V3.1", startsitSlope: json.startsit_slope || null, season: json.season || 2026 };
+            state.cloudFeed = { isLive: true, week: json.week || 16, label: (state.offline ? "SAVED SCORES • WK " : "CLOUD FEED LIVE • WK ") + (json.week || 16), engine: json.players[0].model ? "V4" : "V3.1", startsitSlope: json.startsit_slope || null, season: json.season || 2026, updated: json.updated_utc || null };
             if (!state.chop.live) state.chop.week = state.cloudFeed.week;
             state.mcCache = {};
             renderAll();
-            showToast("Loaded Cloud Feed (Week " + (json.week || 16) + ")", "success");
+            if (!state.offline) showToast("Loaded Cloud Feed (Week " + (json.week || 16) + ")", "success");
           }
         } catch (e) {}
       }
@@ -3205,6 +3249,30 @@
         } catch (e) { return null; }
       }
 
+      /* ---- Home screen app ---- */
+      var installPrompt = null;
+      function isInstalled() {
+        return navigator.standalone === true || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+      }
+      function setupInstall() {
+        var btn = document.getElementById("install-btn");
+        if (btn && isInstalled()) btn.classList.add("hidden");
+        window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installPrompt = e; });
+        window.addEventListener("appinstalled", function () { if (btn) btn.classList.add("hidden"); });
+        if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(function () {});
+      }
+      function installApp() {
+        if (installPrompt) { installPrompt.prompt(); installPrompt = null; return; }
+        var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        var steps = ios
+          ? ["Open this page in Safari.", "Tap the Share button.", "Tap Add to Home Screen, then Add.", "Open GridironOS from your home screen once while online, and connect your league there."]
+          : ["Open this page in Chrome.", "Tap the three-dot menu.", "Tap Install app or Add to Home screen.", "Open GridironOS once while online so it can save your scores."];
+        document.getElementById("csv-mount").innerHTML = '<div class="backdrop" data-action="close-install"><div class="modal-box" data-stop="true" style="max-width:460px;">'
+          + '<div class="card-header"><strong>Put GridironOS on your home screen</strong><button type="button" class="btn btn-xs" data-action="close-install">✕</button></div>'
+          + '<div class="modal-body stack"><ol style="padding-left:20px;line-height:1.9;font-size:14px;">' + steps.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ol>"
+          + '<div class="kpi-sub">It works offline with the last scores it saved. New scores, injury news and league syncing need a connection.</div></div></div></div>';
+      }
+
       function shareAppUrl() {
         var base = window.location.href.split(/[?#]/)[0];
         var plainPreset = SCORING_PRESETS[state.scoring.id] && !state.leagueFormat;
@@ -3342,6 +3410,8 @@
           showToast("Cleared all saved leagues & restored Guest Demo");
         }
         else if (action === "share-app") { shareAppUrl(); }
+        else if (action === "install-app") { installApp(); }
+        else if (action === "close-install") { closeCsvModal(); }
         else if (action === "set-loc-filter") { state.radar.locFilter = id; renderBreakoutTab(); }
         else if (action === "set-pos-filter") { state.radar.posFilter = id; renderBreakoutTab(); }
         else if (action === "set-slate-filter") { state.radar.slateFilter = id; renderBreakoutTab(); }
@@ -3504,9 +3574,14 @@
           loadAccuracy();
           renderAll();
           setInterval(function () { if (!document.hidden) loadLiveStatus(false); }, 60 * 1000);
-          document.addEventListener("visibilitychange", function () { if (!document.hidden) loadLiveStatus(false); });
+          document.addEventListener("visibilitychange", function () { if (!document.hidden) { loadLiveStatus(false); refreshIfOld(); } });
+          setInterval(refreshIfOld, 60 * 1000);
+          window.addEventListener("offline", function () { showOffline(true); });
+          window.addEventListener("online", function () { feedCheckedAt = 0; refreshIfOld(); });
+          setupInstall();
           loadCloudFeed().then(function () {
             loadLiveStatus(true);
+            if (state.offline) return;
             if (savedLeague && savedLeague.platform === "sleeper" && savedLeague.sleeperLeagueId) {
               syncSleeperLeague(savedLeague.sleeperLeagueId);
             } else if (state.radar.showThuFriActuals) {
