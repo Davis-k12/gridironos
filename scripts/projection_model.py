@@ -46,7 +46,7 @@ def build_table(stats: pd.DataFrame, snaps: pd.DataFrame, sched: pd.DataFrame, i
     """One row per player-game with pre-game features. `upcoming` rows (player_id, name, position, team, season, week) have no result yet."""
     d = stats[stats["position"].isin(POSITIONS) & (stats["season_type"] == "REG")].copy()
     d = d[["player_id", "player_display_name", "position", "team", "season", "week", "fantasy_points_ppr", "targets",
-           "attempts", "target_share", "air_yards_share", "wopr"] + [c for c, _ in STATS.values()]]
+           "attempts", "target_share", "air_yards_share", "wopr", "passing_epa"] + [c for c, _ in STATS.values()]]
     d["played"] = True
     if upcoming is not None and len(upcoming):
         u = upcoming.rename(columns={"name": "player_display_name"}).copy()
@@ -140,12 +140,26 @@ def build_table(stats: pd.DataFrame, snaps: pd.DataFrame, sched: pd.DataFrame, i
         d["vac_tgt"] = d["v1"].fillna(0); d["vac_car"] = d["v2"].fillna(0); d["qb_out"] = (d["v3"].fillna(0) > 15).astype(float)
         d = d.drop(columns=["v1", "v2", "v3"])
     d["wk"] = d["week"]
-    return d
+
+    # Role: rank on his own team by expected points, whether it's rising, and how lucky recent scoring has been
+    d["role_rank"] = d.groupby(["season", "week", "team", "position"])["xfp_e2"].rank(ascending=False)
+    d["trend"] = d["xfp_e2"] - d["xfp_e6"]
+    d["luck"] = d["ppr_e6"] - d["xfp_e6"]
+    d["role_vs_team"] = d["xfp_e2"] / d["imp"]
+    # Quality of the team's quarterback: the one throwing most going into the game
+    d = d.sort_values(["player_id", "t"]).reset_index(drop=True)
+    d["epa6"] = d.groupby("player_id", sort=False)["passing_epa"].shift(1).groupby(d["player_id"], sort=False).transform(
+        lambda x: x.ewm(halflife=6, ignore_na=True).mean())
+    qb = d[d["position"] == "QB"].sort_values("attempts_e2", ascending=False).drop_duplicates(["season", "week", "team"])
+    qb = qb[["season", "week", "team", "epa6", "ppr_e6", "passing_yards_e6"]]
+    qb.columns = ["season", "week", "team", "tqb_epa", "tqb_ppr", "tqb_yds"]
+    return d.merge(qb, on=["season", "week", "team"], how="left")
 
 
 FEATURES = [c + s for c in ROLL for s in ("_l1", "_e2", "_e6")] + [
     "ppr_sd", "ppr_max6", "games", "ppr_sea", "g_sea", "gap", "moved", "boom_rate", "home", "imp", "spread", "total", "rest", "dome",
-    "def_al", "def_alx", "q", "dnp", "vac_tgt", "vac_car", "qb_out", "wk"]
+    "def_al", "def_alx", "q", "dnp", "vac_tgt", "vac_car", "qb_out", "wk",
+    "role_rank", "trend", "luck", "role_vs_team", "tqb_epa", "tqb_ppr", "tqb_yds"]
 
 SOLID = {"QB": 18.0, "RB": 12.0, "WR": 12.0, "TE": 9.0}  # a game you were happy to have started
 QUANTILES = [0.05, 0.2, 0.35, 0.5, 0.65, 0.8, 0.95]
@@ -242,20 +256,44 @@ def predict_odds(train: pd.DataFrame, rows: pd.DataFrame, recipe: Dict[str, Any]
     return out
 
 
+def simulate_odds(lines: List[Dict[str, float]], positions: np.ndarray, n: int = 3000) -> Tuple[np.ndarray, np.ndarray]:
+    """Monte Carlo: play each game n times from the projected stat line. Returns (boom odds, solid odds) in full PPR.
+
+    A shared swing covers game script and playing time; catches, carries and touchdowns are counted out,
+    and yards vary with each touch.
+    """
+    rng = np.random.default_rng(7)
+    boom, solid = np.zeros(len(lines)), np.zeros(len(lines))
+    for i, l in enumerate(lines):
+        g = lambda k: max(0.0, float(l.get(k, 0.0)))
+        use = rng.gamma(6, 1 / 6, n)
+        pts = 6.0 * rng.poisson((g("rtd") + g("rct")) * use)
+        if g("ra") > 0:
+            car = rng.poisson(g("ra") * use); k = np.maximum(car, 1) * 1.1
+            pts = pts + 0.1 * car * g("ry") / max(g("ra"), 0.1) * rng.gamma(k, 1 / k)
+        if g("re") > 0:
+            rec = rng.poisson(g("re") * use); k = np.maximum(rec, 1) * 1.6
+            pts = pts + rec + 0.1 * rec * g("rcy") / max(g("re"), 0.1) * rng.gamma(k, 1 / k)
+        if positions[i] == "QB":
+            pts = pts + 0.04 * g("py") * rng.gamma(10, 0.1, n) + 4.0 * rng.poisson(g("ptd") * rng.gamma(12, 1 / 12, n)) - 2.0 * rng.poisson(g("pi"), n)
+        boom[i] = (pts >= BOOM[positions[i]]).mean(); solid[i] = (pts >= SOLID[positions[i]]).mean()
+    return boom, solid
+
+
 def _logit(p):
     p = np.clip(p, 1e-3, 1 - 1e-3)
     return np.log(p / (1 - p))
 
 
-def _platt(p: np.ndarray, y: np.ndarray) -> Tuple[float, float]:
-    """Line up predicted odds with how often things really happened."""
+def _fit_blend(p: np.ndarray, sim: np.ndarray, y: np.ndarray) -> List[float]:
+    """Blend learned odds with simulated odds, lined up with how often things really happened."""
     from sklearn.linear_model import LogisticRegression
-    m = LogisticRegression(C=1e6).fit(_logit(p).reshape(-1, 1), y)
-    return float(m.coef_[0][0]), float(m.intercept_[0])
+    m = LogisticRegression(C=1.0).fit(np.c_[_logit(p), _logit(sim)], y)
+    return [float(m.coef_[0][0]), float(m.coef_[0][1]), float(m.intercept_[0])]
 
 
-def apply_platt(p, ab):
-    return 1 / (1 + np.exp(-(ab[0] * _logit(p) + ab[1])))
+def apply_blend(p, sim, w):
+    return 1 / (1 + np.exp(-(w[0] * _logit(p) + w[1] * _logit(sim) + w[2])))
 
 
 def blind_history(table: pd.DataFrame, recipe: Dict[str, Any], seasons: List[int]) -> pd.DataFrame:
@@ -268,6 +306,7 @@ def blind_history(table: pd.DataFrame, recipe: Dict[str, Any], seasons: List[int
         te["proj"] = predict_points(tr, te, recipe)
         te["p_boom"] = predict_odds(tr, te, recipe, BOOM)
         te["p_solid"] = predict_odds(tr, te, recipe, SOLID)
+        te["s_boom"], te["s_solid"] = simulate_odds(stat_lines(tr, te, recipe), te["position"].to_numpy())
         out.append(te)
     return pd.concat(out, ignore_index=True)
 
@@ -276,12 +315,14 @@ def fit_calibration(hist: pd.DataFrame) -> Dict[str, Any]:
     cal: Dict[str, Any] = {"quantiles": QUANTILES, "range": {}, "boom": {}, "solid": {}}
     for pos in POSITIONS:
         c = hist[hist["position"] == pos].sort_values("proj")
-        bins = np.array_split(np.arange(len(c)), 8)
+        # Smaller groups at the top, where the stars are, so their range isn't guessed from ordinary starters
+        cuts = (np.array([0, .125, .25, .375, .5, .625, .75, .86, .94, .98, 1]) * len(c)).astype(int)
+        bins = [np.arange(a, b) for a, b in zip(cuts[:-1], cuts[1:])]
         q = np.array([np.quantile(c["ppr"].to_numpy()[b], QUANTILES) for b in bins])
         cal["range"][pos] = {"proj": [round(float(c["proj"].to_numpy()[b].mean()), 2) for b in bins],
                              "q": np.round(np.maximum.accumulate(np.maximum(q, 0), axis=0), 2).tolist()}
-        cal["boom"][pos] = _platt(c["p_boom"].to_numpy(), (c["ppr"] >= BOOM[pos]).astype(int).to_numpy())
-        cal["solid"][pos] = _platt(c["p_solid"].to_numpy(), (c["ppr"] >= SOLID[pos]).astype(int).to_numpy())
+        cal["boom"][pos] = _fit_blend(c["p_boom"].to_numpy(), c["s_boom"].to_numpy(), (c["ppr"] >= BOOM[pos]).astype(int).to_numpy())
+        cal["solid"][pos] = _fit_blend(c["p_solid"].to_numpy(), c["s_solid"].to_numpy(), (c["ppr"] >= SOLID[pos]).astype(int).to_numpy())
     cal["startsit"] = 0.0
     qs = ranges(hist, cal)
     z, win = pair_table(hist.assign(sd=spread(qs)))
@@ -298,8 +339,8 @@ def ranges(rows: pd.DataFrame, cal: Dict[str, Any]) -> np.ndarray:
         m = pos == p; r = cal["range"][p]; x = r["proj"]; q = np.array(r["q"])
         for k in range(len(QUANTILES)):
             v = np.interp(proj[m], x, q[:, k])
-            # Beyond the highest bucket, keep moving with the projection instead of flattening out
-            out[m, k] = v + np.maximum(0, proj[m] - x[-1]) * (q[-1, k] / max(x[-1], 1))
+            # Beyond the highest group, move the whole range up with the projection instead of stretching it
+            out[m, k] = v + np.maximum(0, proj[m] - x[-1])
     return out
 
 
@@ -326,8 +367,8 @@ def start_confidence(z, slope):
 
 
 def breakout_score(p_boom: np.ndarray) -> np.ndarray:
-    """0-99 score read straight off the boom odds: 68 = flag, 78 = smash."""
-    return np.round(np.interp(p_boom, [0, 0.08, 0.16, 0.28, 0.40, 0.60, 0.80], [25, 40, 55, 68, 78, 92, 99]), 1)
+    """0-99 score read straight off the boom odds: 68 = flag (35%), 78 = smash (45%)."""
+    return np.round(np.interp(p_boom, [0, 0.08, 0.20, 0.35, 0.45, 0.60, 0.80], [25, 40, 55, 68, 78, 90, 99]), 1)
 
 
 def stat_lines(train: pd.DataFrame, rows: pd.DataFrame, recipe: Dict[str, Any]) -> List[Dict[str, float]]:
@@ -350,14 +391,15 @@ def project_week(table: pd.DataFrame, recipe: Dict[str, Any], cal: Dict[str, Any
     """Final numbers for the upcoming rows in `table`."""
     tr = usable(table); up = table[~table["played"]].copy().reset_index(drop=True)
     up["proj"] = predict_points(tr, up, recipe)
+    up["line"] = stat_lines(tr, up, recipe)
+    sims = dict(zip(("boom", "solid"), simulate_odds(up["line"].tolist(), up["position"].to_numpy())))
     for name, bars in (("boom", BOOM), ("solid", SOLID)):
         raw = predict_odds(tr, up, recipe, bars)
-        up["p_" + name] = [float(apply_platt(np.array([r]), cal[name][p])[0]) for r, p in zip(raw, up["position"])]
+        up["p_" + name] = [float(apply_blend(r, m, cal[name][p])) for r, m, p in zip(raw, sims[name], up["position"])]
     up["p_solid"] = np.maximum(up["p_solid"], up["p_boom"])
     q = ranges(up, cal)
     up["pts_at"] = [np.round(r, 1).tolist() for r in q]
     up["score"] = breakout_score(up["p_boom"].to_numpy())
-    up["line"] = stat_lines(tr, up, recipe)
     return up
 
 
@@ -402,7 +444,7 @@ def calibrated(hist: pd.DataFrame, cal: Dict[str, Any]) -> pd.DataFrame:
         h["c_" + n] = 0.0
         for p in POSITIONS:
             m = h["position"] == p
-            h.loc[m, "c_" + n] = apply_platt(h.loc[m, "p_" + n].to_numpy(), cal[n][p])
+            h.loc[m, "c_" + n] = apply_blend(h.loc[m, "p_" + n].to_numpy(), h.loc[m, "s_" + n].to_numpy(), cal[n][p])
     h["solid"] = np.maximum(h["c_solid"], h["c_boom"])
     h["score"] = breakout_score(h["c_boom"].to_numpy())
     return h
