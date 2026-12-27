@@ -328,11 +328,11 @@ def main() -> None:
         raw_line = pred.get("proj_raw_json") or {}
         model = raw_line.get("model") or {}
         proj_ppr = safe_float(model.get("proj")) if model else score_ppr_baseline(raw_line)
-        if model and "rise_score" in model:
+        if model:
             report_rows.append(
                 {
                     "week": grade_week, "position": pos, "ppr": actual_map[pid], "proj": proj_ppr, "lo": model["lo"], "hi": model["hi"],
-                    "rise": model["rise_score"], "star": bool(model["star"]), "boom": model["boom"], "solid": model["solid"], "sd": model["sd"],
+                    "score": model["score"], "solid": model["solid"], "sd": model["sd"],
                     "ppr_sea": np.nan if model.get("avg") is None else model["avg"], "v31": v31,
                 }
             )

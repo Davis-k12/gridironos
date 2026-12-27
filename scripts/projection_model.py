@@ -371,47 +371,6 @@ def breakout_score(p_boom: np.ndarray) -> np.ndarray:
     return np.round(np.interp(p_boom, [0, 0.08, 0.20, 0.35, 0.45, 0.60, 0.80], [25, 40, 55, 68, 78, 90, 99]), 1)
 
 
-# Breakouts: players who aren't stars yet. A season average at or above STAR means everyone already starts him.
-STAR = {"QB": 18.0, "RB": 14.0, "WR": 14.0, "TE": 11.0}
-
-
-def is_star(d: pd.DataFrame) -> np.ndarray:
-    avg = d["ppr_sea"]
-    if "ppr_e6" in d:  # Weeks 1-2: lean on last season's form until there is a real average
-        avg = avg.where((d["week"] >= 3) & avg.notna(), d["ppr_e6"])
-    return (avg.fillna(0) >= d["position"].map(STAR)).to_numpy()
-
-
-def broke_out(d: pd.DataFrame) -> np.ndarray:
-    """A breakout: a solid starter's game (QB 18+, RB/WR 12+, TE 9+) that also beats his own season average."""
-    return ((d["ppr"] >= d["position"].map(SOLID)) & (d["ppr"] > d["ppr_sea"].fillna(0))).to_numpy()
-
-
-def rise_score(odds: np.ndarray) -> np.ndarray:
-    """0-99 breakout score read off the breakout odds: 68 = flag (50%), 78 = smash (60%)."""
-    return np.round(np.interp(odds, [0, 0.10, 0.25, 0.50, 0.60, 0.75, 0.90], [25, 40, 52, 68, 78, 92, 99]), 1)
-
-
-def _rise_inputs(d: pd.DataFrame) -> np.ndarray:
-    num = lambda c: d[c].astype(float).fillna(0).to_numpy()
-    solid, avg = _logit(num("c_solid")), num("ppr_sea")
-    pos = np.column_stack([(d["position"] == p).astype(float) for p in POSITIONS])
-    return np.column_stack([_logit(num("c_boom")), solid, num("proj"), avg, num("proj") - avg, num("trend"), num("vac_tgt"), num("vac_car"),
-                            pos, pos * solid[:, None], pos * avg[:, None]])
-
-
-def fit_rise(hist: pd.DataFrame) -> Dict[str, Any]:
-    """Learn breakout odds from non-stars in blind past weeks. `hist` must come from calibrated()."""
-    from sklearn.linear_model import LogisticRegression
-    h = hist[~is_star(hist) & (hist["week"] >= 3).to_numpy()]
-    X = _rise_inputs(h); mu, sd = X.mean(0), X.std(0) + 1e-9
-    return {"mu": mu, "sd": sd, "m": LogisticRegression(C=0.3, max_iter=5000).fit((X - mu) / sd, broke_out(h))}
-
-
-def rise_odds(rows: pd.DataFrame, rise: Dict[str, Any]) -> np.ndarray:
-    return rise["m"].predict_proba((_rise_inputs(rows) - rise["mu"]) / rise["sd"])[:, 1]
-
-
 def stat_lines(train: pd.DataFrame, rows: pd.DataFrame, recipe: Dict[str, Any]) -> List[Dict[str, float]]:
     """Projected stat line per player, scaled so it adds up to the projection in full PPR."""
     lines: List[Dict[str, float]] = [dict() for _ in range(len(rows))]
@@ -447,37 +406,31 @@ def project_week(table: pd.DataFrame, recipe: Dict[str, Any], cal: Dict[str, Any
 # ---------------------------------------------------------------- accuracy report
 
 def summarize(rows: pd.DataFrame, slope: float) -> List[Dict[str, Any]]:
-    """Weekly report card. Needs: week, position, ppr, proj, lo, hi, rise, boom, solid, sd, ppr_sea (season average going in)."""
+    """Weekly report card. Needs: week, position, ppr, proj, lo, hi, score, solid, sd, ppr_sea (season average going in)."""
     out = []
     d = rows.copy()
     bar = d["position"].map(BOOM); solid_bar = d["position"].map(SOLID)
     d["hit_boom"] = d["ppr"] >= bar; d["hit_solid"] = d["ppr"] >= solid_bar
     d["inside"] = (d["ppr"] >= d["lo"] - 0.05) & (d["ppr"] <= d["hi"] + 0.05)
     d["season"] = d.get("season", 0)
-    d["star"] = d["star"].astype(bool) if "star" in d else is_star(d); d["hit_out"] = broke_out(d)
     for wk, g in d.groupby("week"):
-        rising = g[~g["star"]]
-        flag, smash, solid = rising[rising["rise"] >= 68], rising[rising["rise"] >= 78], g[g["solid"] >= 0.70]
-        big = g[g["star"] & (g["boom"] >= 0.5)]
+        # Breakout flags are the original V3.1 score. Backtest rows have no V3.1 score; those weeks come from data/v31_backtest.json
+        v31 = g["v31"].fillna(0) if "v31" in g else pd.Series(0.0, index=g.index)
+        flag, smash, solid = g[v31 >= 68], g[v31 >= 78], g[g["solid"] >= 0.70]
         z, win = pair_table(g)
         right, conf = (z > 0) == win, start_confidence(z, slope)
         avg = g[g["ppr_sea"].notna()]
         row = {
             "week": int(wk), "players": int(len(g)),
-            "flags": int(len(flag)), "flag_hits": int(flag["hit_out"].sum()),
-            "smash": int(len(smash)), "smash_hits": int(smash["hit_out"].sum()),
+            "flags": int(len(flag)), "flag_hits": int(flag["hit_boom"].sum()),
+            "smash": int(len(smash)), "smash_hits": int(smash["hit_boom"].sum()),
             "solid": int(len(solid)), "solid_hits": int(solid["hit_solid"].sum()),
-            "rising": int(len(rising)), "breakouts": int(rising["hit_out"].sum()),
-            "big": int(len(big)), "big_hits": int(big["hit_boom"].sum()),
             "booms": int(g["hit_boom"].sum()), "in_range": int(g["inside"].sum()),
             "miss_sum": round(float((avg["proj"] - avg["ppr"]).abs().sum()), 1),
             "avg_miss_sum": round(float((avg["ppr_sea"] - avg["ppr"]).abs().sum()), 1), "miss_n": int(len(avg)),
             "pairs": int(len(z)), "pairs_right": int(right.sum()),
             "sure": int((conf >= 0.8).sum()), "sure_right": int(right[conf >= 0.8].sum()),
         }
-        if "v31" in g and g["v31"].notna().any():
-            old = rising[rising["v31"] >= 68]
-            row["v31_flags"], row["v31_hits"] = int(len(old)), int(old["hit_out"].sum())
         out.append(row)
     return out
 
@@ -492,7 +445,6 @@ def calibrated(hist: pd.DataFrame, cal: Dict[str, Any]) -> pd.DataFrame:
             m = h["position"] == p
             h.loc[m, "c_" + n] = apply_blend(h.loc[m, "p_" + n].to_numpy(), h.loc[m, "s_" + n].to_numpy(), cal[n][p])
     h["solid"] = np.maximum(h["c_solid"], h["c_boom"])
-    h["boom"] = h["c_boom"]
     h["score"] = breakout_score(h["c_boom"].to_numpy())
     return h
 
@@ -515,12 +467,7 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
     table = build_table(src["stats"], src["snaps"], src["sched"], src["inj"], src["opp"], up)
     hist = blind_history(table, recipe, list(range(season - 4, season + 1)))
     cal = fit_calibration(hist)
-    res = project_week(table, recipe, cal)
-    res["c_boom"], res["c_solid"] = res["p_boom"], res["p_solid"]
-    res["star"] = is_star(res)
-    res["rise"] = rise_odds(res, fit_rise(calibrated(hist, cal)))
-    res["rise_score"] = rise_score(res["rise"].to_numpy())
-    res = res.set_index("player_id")
+    res = project_week(table, recipe, cal).set_index("player_id")
     for p in players:
         r = res.loc[p["id"]]
         q = r["pts_at"]
@@ -528,8 +475,6 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
         p["model"] = {
             "proj": round(float(r["proj"]), 1), "q": q, "lo": q[0], "hi": q[-1], "sd": round(float(spread(np.array([q]))[0]), 2),
             "boom": round(float(r["p_boom"]), 3), "solid": round(float(r["p_solid"]), 3), "score": float(r["score"]),
-            # Stars are listed apart: breakout flags are only for players who aren't stars yet
-            "star": bool(r["star"]), "rise": round(float(r["rise"]), 3), "rise_score": float(r["rise_score"]),
             "avg": None if pd.isna(r["ppr_sea"]) else round(float(r["ppr_sea"]), 1),
         }
     prior, now = hist[hist["season"] < season], hist[hist["season"] == season]
@@ -537,7 +482,5 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
     if len(now):
         # Grade this season with settings learned only from earlier seasons
         cal_prior = fit_calibration(prior)
-        graded = calibrated(now, cal_prior)
-        graded["rise"] = rise_score(rise_odds(graded, fit_rise(calibrated(prior, cal_prior))))
-        backtest = summarize(graded, cal_prior["startsit"])
+        backtest = summarize(calibrated(now, cal_prior), cal_prior["startsit"])
     return {"startsit_slope": round(cal["startsit"], 4), "backtest": backtest, "trained_games": int(len(usable(table)))}

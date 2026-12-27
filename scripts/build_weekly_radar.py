@@ -518,6 +518,15 @@ def write_accuracy(season: int, info: Dict[str, Any]) -> None:
             hist = json.load(f)
         if int(hist.get("season", 0)) == season:
             live = [w["report"] for w in hist.get("weeks", []) if w.get("report")]
+    # Flag results in the blind test come from the original V3.1 formula, rebuilt week by week
+    old = DATA_DIR / "v31_backtest.json"
+    if old.exists():
+        with open(old, "r", encoding="utf-8") as f:
+            saved = json.load(f)
+        if int(saved.get("season", 0)) == season:
+            by_week = {int(w["week"]): w for w in saved.get("weeks", [])}
+            for row in info["backtest"]:
+                row.update(by_week.get(int(row["week"]), {}))
     with open(path, "w", encoding="utf-8") as f:
         json.dump(
             {
@@ -920,7 +929,7 @@ def main() -> None:
         import projection_model
         import tune_model
         model_info = projection_model.run_for_radar(radar_players, season, target_week, tune_model.load_state()["recipe"], late_outs)
-        radar_players.sort(key=lambda x: x["model"]["rise_score"], reverse=True)
+        radar_players.sort(key=lambda x: x["v31Score"], reverse=True)
         write_accuracy(season, model_info)
         print(f"Model trained on {model_info['trained_games']} player-games.")
     except Exception as exc:
@@ -928,10 +937,6 @@ def main() -> None:
         print(f"::warning::Projection model failed, using V3.1 numbers only: {exc}")
         for p in radar_players:
             p.pop("model", None)
-
-    def shown_score(p: Dict[str, Any]) -> float:
-        # Stars never count as breakout flags
-        return p["v31Score"] if "model" not in p else 0.0 if p["model"]["star"] else p["model"]["rise_score"]
 
     payload = {
         "schema_version": "gridironos_v6.1",
@@ -942,8 +947,8 @@ def main() -> None:
         "data_through_week": max_completed_week,
         "updated_utc": dt.datetime.utcnow().isoformat() + "Z",
         "total_screened": len(radar_players),
-        "flagged_count": sum(1 for p in radar_players if shown_score(p) >= 68.0),
-        "smash_count": sum(1 for p in radar_players if shown_score(p) >= 78.0),
+        "flagged_count": sum(1 for p in radar_players if p["v31Score"] >= 68.0),
+        "smash_count": sum(1 for p in radar_players if p["v31Score"] >= 78.0),
         "players": radar_players,
     }
 

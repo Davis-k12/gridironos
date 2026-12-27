@@ -817,7 +817,6 @@
           slateFilter: "satmon",
           search: "",
           threshold: cleanThreshold(loadLS(KEY_THRESHOLD, 68), 68),
-          view: "RISE",
           sortDir: "desc",
           showThuFriActuals: false
         },
@@ -1177,36 +1176,11 @@
         return { score: finalScore, tags: tags };
       }
 
-      /* V4: when the feed carries the learned model, the score comes from its breakout odds (big-game odds for stars).
-         V3.1 above is unchanged and still runs for sample and CSV players. Its signals stay on as the "why" tags. */
+      /* Breakout flags come from the original V3.1 score above. A player ruled out live is capped at 25,
+         the same cap V3.1 uses. The learned model only drives projections, ranges and boom/solid odds. */
       function breakoutOf(p) {
         var v = computeV31(p);
-        if (!p.model) return v;
-        var out = !!outLabel(p);
-        var tags = v.tags.slice();
-        // Points out the non-obvious ones: real boom odds from a player averaging well under a boom game
-        if (!out && p.model.boom >= 0.28 && p.model.avg !== null && p.model.avg < BOOM_BASE[p.pos] * 0.75) tags.unshift("Under the Radar");
-        if (p.model.rise_score === undefined) return { score: out ? 25 : p.model.score, tags: tags };
-        // Stars are scored on big-game odds, everyone else on the odds of breaking out
-        return {
-          score: out ? 25 : p.model.star ? p.model.score : p.model.rise_score, tags: tags,
-          star: !!p.model.star, bigGame: !out && p.model.star && p.model.boom >= 0.5, rise: p.model.star ? null : p.model.rise
-        };
-      }
-
-      // Stars are never breakout flags: everyone already starts them
-      function flagTier(v) {
-        if (v.star) return v.bigGame ? "BIG" : "STAR";
-        if (v.score < state.radar.threshold) return "";
-        return v.score >= 78 ? "SMASH" : "FLAG";
-      }
-      // A breakout: a solid starter's game in this league's scoring that also beats his own average
-      function brokeOut(p, pts) {
-        var base = BOOM_BASE[p.pos] || 18;
-        var ratio = boomBar(p.pos, state.scoring) / base;
-        var solid = { QB: 18, RB: 12, WR: 12, TE: 9 }[p.pos] || 12;
-        var avg = p.model && p.model.avg !== null ? p.model.avg : p.s_ppg || 0;
-        return pts >= solid * ratio && pts > avg * ratio;
+        return outLabel(p) ? { score: Math.min(25, v.score), tags: v.tags } : v;
       }
 
       // Chance the higher-projected of two players really scores more
@@ -1462,14 +1436,11 @@
           var mc = runMonteCarlo(p);
           var fpoe = Number((p.s_ppg - p.s_xfp).toFixed(1));
           var act = state.actuals[p.id] !== undefined ? state.actuals[p.id] : (r.showThuFriActuals && p.actualThuFri !== undefined ? p.actualThuFri : null);
-          return { p: p, v: v, score: v.score, tier: flagTier(v), tags: v.tags, mc: mc, fpoe: fpoe, act: act };
+          return { p: p, score: v.score, tags: v.tags, mc: mc, fpoe: fpoe, act: act };
         });
 
-        var hasStars = enriched.some(function (x) { return x.v.star; });
         var filtered = enriched.filter(function (item) {
           var p = item.p;
-          if (hasStars && r.view === "RISE" && item.v.star) return false;
-          if (hasStars && r.view === "STARS" && !item.v.star) return false;
           if (r.locFilter === "MINE" && p.loc !== "MINE") return false;
           if (r.locFilter === "FA" && p.loc !== "FA") return false;
           if (r.locFilter === "MINE_FA" && p.loc === "OTHER") return false;
@@ -1480,13 +1451,13 @@
           return true;
         }).sort(function (a, b) { return r.sortDir === "asc" ? a.score - b.score : b.score - a.score; });
 
-        var flaggedCount = filtered.filter(function (x) { return x.tier === "FLAG" || x.tier === "SMASH"; }).length;
-        var smashCount = filtered.filter(function (x) { return x.tier === "SMASH"; }).length;
+        var flaggedCount = filtered.filter(function (x) { return x.score >= r.threshold; }).length;
+        var smashCount = filtered.filter(function (x) { return x.score >= Math.max(78, r.threshold); }).length;
         var graded = filtered.filter(function (x) { return x.act !== null; });
         var mae = graded.length ? (graded.reduce(function (s, x) { return s + Math.abs(x.act - x.mc.mean); }, 0) / graded.length).toFixed(2) : "—";
-        var flaggedGraded = graded.filter(function (x) { return x.tier === "FLAG" || x.tier === "SMASH"; });
+        var flaggedGraded = graded.filter(function (x) { return x.score >= r.threshold; });
         var hits = flaggedGraded.filter(function (x) {
-          return brokeOut(x.p, x.act);
+          return x.act >= boomBar(x.p.pos, state.scoring);
         }).length;
         var hitRate = flaggedGraded.length ? Math.round((hits / flaggedGraded.length) * 100) + "%" : "—";
 
@@ -1521,13 +1492,12 @@
 
         var rowsHtml = filtered.map(function (item) {
           var p = item.p;
-          var scoreCls = { SMASH: "color:#34d399", FLAG: "color:#38bdf8", BIG: "color:#fcd34d", STAR: "color:#e2e8f0" }[item.tier] || "color:#94a3b8";
-          var tierBadge = {
-            SMASH: '<span class="badge badge-emerald">SMASH</span>',
-            FLAG: '<span class="badge badge-cyan">FLAG</span>',
-            BIG: '<span class="badge badge-amber">STAR &bull; BIG GAME</span>',
-            STAR: '<span class="badge badge-slate">STAR</span>'
-          }[item.tier] || '<span class="badge badge-slate">NO FLAG</span>';
+          var scoreCls = item.score >= 78 ? "color:#34d399" : item.score >= r.threshold ? "color:#38bdf8" : "color:#94a3b8";
+          var tierBadge = item.score >= Math.max(78, r.threshold)
+            ? '<span class="badge badge-emerald">SMASH</span>'
+            : item.score >= r.threshold
+              ? '<span class="badge badge-cyan">FLAG</span>'
+              : '<span class="badge badge-slate">NO FLAG</span>';
 
           var locBadgeCls = p.loc === "MINE" ? "badge badge-cyan" : p.loc === "FA" ? "badge badge-emerald" : "badge badge-slate";
           var locText = p.loc === "MINE" ? "★ MY ROSTER" : p.loc === "FA" ? "⚡ FREE AGENT" : "🔒 OTHER";
@@ -1570,7 +1540,7 @@
         }).join("");
 
         var kpiInnerHtml = '<div class="kpi-box"><div class="kpi-label">Flagged Breakouts (&ge;' + r.threshold + ')</div><div class="kpi-val" style="color:#34d399;">' + flaggedCount + ' <span class="kpi-sub">/ ' + filtered.length + ' shown</span></div></div>'
-          + '<div class="kpi-box"><div class="kpi-label">Smash Tier (&ge;' + Math.max(78, r.threshold) + ')</div><div class="kpi-val" style="color:#38bdf8;">' + smashCount + ' <span class="kpi-sub">best breakout odds</span></div></div>'
+          + '<div class="kpi-box"><div class="kpi-label">Smash Tier (&ge;' + Math.max(78, r.threshold) + ')</div><div class="kpi-val" style="color:#38bdf8;">' + smashCount + ' <span class="kpi-sub">elite ceiling</span></div></div>'
           + '<div class="kpi-box"><div class="kpi-label">Avg Model Error (MAE)</div><div class="kpi-val" style="color:#f59e0b;">' + mae + ' <span class="kpi-sub">pts (' + graded.length + ' graded)</span></div></div>'
           + '<div class="kpi-box"><div class="kpi-label">Flag Hit Rate %</div><div class="kpi-val" style="color:#e2e8f0;">' + hitRate + ' <span class="kpi-sub">(' + hits + '/' + flaggedGraded.length + ')</span></div></div>';
 
@@ -1591,7 +1561,7 @@
 
           + '<div class="card card-pad stack" style="gap:10px;">'
           + '<div class="row-between">'
-          + '<div class="row"><span class="badge badge-emerald">⚡ Engine: ' + (state.cloudFeed.engine === "V4" ? "Breakout Radar V4" : "Breakout Radar V3.1 (sample)") + '</span><span class="kpi-sub">' + (state.cloudFeed.engine === "V4" ? "Retrains on every finished game" : "Learned odds load with the live feed") + '</span></div>'
+          + '<div class="row"><span class="badge badge-emerald">⚡ Engine: Breakout Radar V3.1 (original)</span><span class="kpi-sub">' + (state.cloudFeed.engine === "V4" ? "Projections retrain on every finished game" : "Sample data until the live feed loads") + '</span></div>'
           + '<input type="text" class="input" data-action="search-radar" value="' + esc(r.search) + '" placeholder="Search player or team..." style="max-width:220px;padding:5px 10px;font-size:12px;" />'
           + "</div>"
           + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">'
@@ -1600,9 +1570,6 @@
           + "</div>"
           + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">'
           + '<div class="row">'
-          + (hasStars ? [["RISE", "Breakouts"], ["STARS", "Stars"], ["ALL", "Everyone"]].map(function (x) {
-              return '<button type="button" class="btn btn-xs ' + (r.view === x[0] ? "btn-cyan" : "") + '" data-action="set-radar-view" data-id="' + x[0] + '">' + x[1] + "</button>";
-            }).join("") + '<span style="width:1px;height:18px;background:var(--border);"></span>' : "")
           + '<label class="kpi-label" for="inp-threshold">Flag Score:</label>'
           + '<input type="range" id="rng-threshold" min="0" max="99" aria-label="Flag score slider" value="' + r.threshold + '" data-action="set-threshold" style="width:110px;" />'
           + '<input type="number" id="inp-threshold" class="input input-sm mono" inputmode="numeric" min="0" max="99" step="1" value="' + r.threshold + '" data-action="set-threshold" style="width:64px;font-weight:800;color:#38bdf8;" />'
@@ -1616,7 +1583,7 @@
 
           + '<div class="card"><div class="table-wrap"><table><thead><tr>'
           + "<th>Player / Location / Matchup</th>"
-          + '<th class="text-center"><span class="tip" data-tip="0-99, read from the odds of a breakout: a solid starter game (QB 18+, RB/WR 12+, TE 9+ in full PPR) that beats his own average. 68 = 50% odds (FLAG), 78 = 60% (SMASH). Stars are scored on big-game odds and never flagged.">Breakout Score &#9432;</span></th>'
+          + '<th class="text-center"><span class="tip" data-tip="0-99 Breakout Likelihood Index from the original V3.1 formula (78+ SMASH, 68-77 FLAG, under 68 NO FLAG). Separate from projected points and from Boom %.">Breakout Score &#9432;</span></th>'
           + '<th class="text-center"><span class="tip" data-tip="WOPR = Weighted Opportunity Rating. TPRR = Targets Per Route Run (26%+ is elite).">WOPR / TPRR &#9432;</span></th>'
           + '<th class="text-center"><span class="tip" data-tip="Fantasy Points Over Expected. Negative FPOE (-1.5 or lower) signals positive TD/yard regression ahead.">FPOE &#9432;</span></th>'
           + '<th class="text-center"><span class="tip" data-tip="Projected points in your league scoring, with the range the player should land in about 9 times out of 10.">Low / Projected / High (90%) &#9432;</span></th>'
@@ -1746,7 +1713,7 @@
           return '<tr class="clickable" data-action="inspect-player" data-id="' + s.p.id + '">'
             + '<td><span class="pos-pill pos-' + s.p.pos + '" style="width:50px;">' + s.slot + "</span></td>"
             + '<td><strong style="color:#fff;">' + esc(s.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + s.p.team + " " + s.p.opp + "</span>" + statusBadge(s.p)
-            + (s.v.bigGame ? ' <span class="badge badge-amber">BIG GAME ' + s.v.score.toFixed(0) + "</span>" : !s.v.star && s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + "</td>"
+            + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + "</td>"
             + '<td class="text-right mono" style="font-size:12px;"><span style="color:#94a3b8;">' + s.mc.floor + '</span> / <strong style="color:#fff;">' + s.mc.mean + '</strong> / <span style="color:#34d399;">' + s.mc.ceil + "</span></td>"
             + "</tr>";
         }).join("") + openSlots.map(function (d) {
@@ -2109,31 +2076,30 @@
         function kpis(rows) {
           function box(label, val, sub) { return '<div class="kpi-box"><div class="kpi-label">' + label + '</div><div class="kpi-val" style="color:#34d399;">' + val + '</div><div class="kpi-sub">' + sub + "</div></div>"; }
           return '<div class="kpi-grid">'
-            + box("Breakout Flags That Hit", pct(sum(rows, "flag_hits"), sum(rows, "flags")), "SMASH only: " + pct(sum(rows, "smash_hits"), sum(rows, "smash")) + ". Any non-star: " + pct(sum(rows, "breakouts"), sum(rows, "rising")))
+            + box("Breakout Flags That Boomed", pct(sum(rows, "flag_hits"), sum(rows, "flags")), "SMASH only: " + pct(sum(rows, "smash_hits"), sum(rows, "smash")) + ". Any player: " + pct(sum(rows, "booms"), sum(rows, "players")) + ". Original V3.1 formula, tested from Wk 6")
             + box("Solid Calls That Hit (70%+)", pct(sum(rows, "solid_hits"), sum(rows, "solid")), sum(rows, "solid_hits") + " of " + sum(rows, "solid") + " calls")
             + box("Landed Inside the 90% Range", pct(sum(rows, "in_range"), sum(rows, "players")), "Goal: 90%")
             + box("Confident Start/Sits (80%+)", pct(sum(rows, "sure_right"), sum(rows, "sure")), "All start/sits: " + pct(sum(rows, "pairs_right"), sum(rows, "pairs")))
             + "</div>";
         }
         function table(rows) {
-          return '<div class="table-wrap"><table><thead><tr><th>Week</th><th class="text-right">Flags</th><th class="text-right">Smash</th><th class="text-right">Star Big Games</th><th class="text-right">Solid</th><th class="text-right">In Range</th><th class="text-right">Avg Miss</th></tr></thead><tbody>'
+          return '<div class="table-wrap"><table><thead><tr><th>Week</th><th class="text-right">Flags</th><th class="text-right">Smash</th><th class="text-right">Solid</th><th class="text-right">In Range</th><th class="text-right">Avg Miss</th></tr></thead><tbody>'
             + rows.slice().sort(function (a, b) { return b.week - a.week; }).map(function (r) {
               function c(a, b) { return '<td class="text-right mono">' + pct(a, b) + ' <span style="color:#64748b;font-size:10px;">' + a + "/" + b + "</span></td>"; }
-              return "<tr><td><strong>Wk " + r.week + "</strong></td>" + c(r.flag_hits, r.flags) + c(r.smash_hits, r.smash) + c(r.big_hits || 0, r.big || 0) + c(r.solid_hits, r.solid)
+              return "<tr><td><strong>Wk " + r.week + "</strong></td>" + c(r.flag_hits, r.flags) + c(r.smash_hits, r.smash) + c(r.solid_hits, r.solid)
                 + '<td class="text-right mono">' + pct(r.in_range, r.players) + '</td><td class="text-right mono">' + (r.miss_n ? (r.miss_sum / r.miss_n).toFixed(1) + " pts" : "—") + "</td></tr>";
             }).join("") + "</tbody></table></div>";
         }
-        var oldFlags = sum(live, "v31_flags");
         view.innerHTML = '<div class="stack">'
           + '<div class="card"><div class="card-header"><strong>Live Results, ' + A.season + '</strong><span class="badge badge-emerald">LOCKED BEFORE KICKOFF</span></div><div class="card-pad stack">'
           + (live.length
-            ? kpis(live) + (oldFlags ? '<div class="kpi-sub">The old V3.1 formula on the same weeks: ' + pct(sum(live, "v31_hits"), oldFlags) + " of its flags hit.</div>" : "") + table(live)
+            ? kpis(live) + table(live)
             : '<div style="font-size:13px;color:#94a3b8;">No live weeks graded yet. Results are added every Tuesday after the games finish.</div>')
           + "</div></div>"
           + (test.length ? '<div class="card"><div class="card-header"><strong>Blind Test, ' + A.season + '</strong><span class="badge badge-slate">TRAINED ON EARLIER SEASONS ONLY</span></div><div class="card-pad stack">'
             + '<div style="font-size:12px;color:#94a3b8;">What the model would have said each week, without seeing any ' + A.season + " results in training. Average miss: " + (sum(test, "miss_sum") / Math.max(1, sum(test, "miss_n"))).toFixed(1) + " points, versus " + (sum(test, "avg_miss_sum") / Math.max(1, sum(test, "miss_n"))).toFixed(1) + " for simply using season averages.</div>"
             + kpis(test) + table(test) + "</div></div>" : "")
-          + '<div class="card card-pad" style="font-size:12px;color:#94a3b8;">Graded in full PPR. A breakout is a solid game from a non-star that beats his own average. Star Big Games counts stars given 50%+ odds of a boom game. A boom game is QB 24+, RB/WR 18+, TE 14+. A solid game is QB 18+, RB/WR 12+, TE 9+. Trained on ' + Number(A.trained_games || 0).toLocaleString() + " player-games and retrained as new games finish.</div>"
+          + '<div class="card card-pad" style="font-size:12px;color:#94a3b8;">Graded in full PPR. Flags use the original V3.1 score at 68+. A boom game is QB 24+, RB/WR 18+, TE 14+. A solid game is QB 18+, RB/WR 12+, TE 9+. Trained on ' + Number(A.trained_games || 0).toLocaleString() + " player-games and retrained as new games finish.</div>"
           + "</div>";
       }
 
@@ -2355,7 +2321,7 @@
          ======================================================================= */
       var TOUR_STEPS = [
         { tab: "breakout", title: "1. Welcome", text: "GridironOS finds breakout players, projects points in your league's scoring, builds your lineup, and helps you draft. No signup and no personal data collected, only anonymous NFL player stats." },
-        { tab: "breakout", title: "2. Reading the Breakout Radar", text: "The 0-99 score is the odds that a player who is not a star yet breaks out (78+ SMASH, 68-77 FLAG). Type your own flag score to be pickier. Stars have their own list. Solid % is the chance of a game you'd be happy to start. Low / Projected / High is the range a player should land in about 9 times out of 10." },
+        { tab: "breakout", title: "2. Reading the Breakout Radar", text: "The 0-99 V3.1 score is a breakout likelihood index (78+ SMASH, 68-77 FLAG). Type your own flag score to be pickier. Solid % is the chance of a game you'd be happy to start. Low / Projected / High is the range a player should land in about 9 times out of 10." },
         { tab: "breakout", title: "3. Filters", text: "Use the location pills (My Roster, Free Agents, Mine + FA) to hide players on other teams and spot waiver pickups. Under the Radar marks players with real boom odds who haven't been scoring like it." },
         { tab: "breakout", title: "4. Your Scoring", text: "Click Scoring in the header to switch presets or edit individual rules. Click any player to see their full range and where the points come from." },
         { tab: "roster", title: "5. Connect Your League", text: "Connect Sleeper, ESPN or a public MFL league to pull rosters and scoring. My Lineup then sets your starters and shows how confident each start/sit call is. The Accuracy tab shows how those calls have been doing." }
@@ -3377,7 +3343,6 @@
         }
         else if (action === "share-app") { shareAppUrl(); }
         else if (action === "set-loc-filter") { state.radar.locFilter = id; renderBreakoutTab(); }
-        else if (action === "set-radar-view") { state.radar.view = id; renderBreakoutTab(); }
         else if (action === "set-pos-filter") { state.radar.posFilter = id; renderBreakoutTab(); }
         else if (action === "set-slate-filter") { state.radar.slateFilter = id; renderBreakoutTab(); }
         else if (action === "toggle-sort-dir") { state.radar.sortDir = state.radar.sortDir === "asc" ? "desc" : "asc"; renderBreakoutTab(); }
