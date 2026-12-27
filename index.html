@@ -628,14 +628,14 @@
       var SCORING_PRESETS = {
         full_ppr: {
           id: "full_ppr", name: "Full PPR (4pt Pass TD)", shortName: "Full PPR (4pt)",
-          pass_yd: 0.04, pass_td: 4.0, pass_fd: 0, int: -2.0, pick6: 0,
+          pass_yd: 0.04, pass_td: 4.0, pass_fd: 0, int: -2.0, pick6: 0, two_pt: 2.0,
           pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
           rec: 1.0, rec_yd: 0.10, rec_td: 6.0, rec_fd: 0, rec_40: 0, rec_td_40: 0, rec_td_50: 0, rec_100: 0, rec_200: 0,
           te_rec_bonus: 0, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
         },
         half_ppr: {
-          id: "half_ppr", name: "Half PPR (4pt Pass TD)", shortName: "Half PPR (4pt)",
+          id: "half_ppr", name: "Half PPR (4pt Pass TD)", shortName: "Half PPR (4pt)",, two_pt: 2.0
           pass_yd: 0.04, pass_td: 4.0, pass_fd: 0, int: -2.0, pick6: 0,
           pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
@@ -643,7 +643,7 @@
           te_rec_bonus: 0, te_fd_bonus: 0, comb_100: 0, comb_200: 0, fum: 0, fum_lost: -2.0
         },
         super_tep: {
-          id: "super_tep", name: "Super TEP + Big Play (6pt Pass TD)", shortName: "Super TEP (6pt)",
+          id: "super_tep", name: "Super TEP + Big Play (6pt Pass TD)", shortName: "Super TEP (6pt)",, two_pt: 2.0
           pass_yd: 0.04, pass_td: 6.0, pass_fd: 0.25, int: -1.0, pick6: -1.0,
           pass_40: 1.0, pass_td_40: 2.0, pass_td_50: 1.0, pass_300: 1.0, pass_400: 2.0, comp_25: 1.0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0.25, rush_40: 1.0, rush_td_40: 4.0, rush_td_50: 1.0, rush_100: 2.0, rush_200: 1.0, car_20: 1.0,
@@ -651,7 +651,7 @@
           te_rec_bonus: 0.50, te_fd_bonus: 0.50, comb_100: 1.0, comb_200: 1.0, fum: -1.0, fum_lost: -1.0
         },
         dynasty_sflex_tep: {
-          id: "dynasty_sflex_tep", name: "Dynasty SFLEX + 0.5 TEP (6pt)", shortName: "Dynasty SFLEX TEP",
+          id: "dynasty_sflex_tep", name: "Dynasty SFLEX + 0.5 TEP (6pt)", shortName: "Dynasty SFLEX TEP",, two_pt: 2.0
           pass_yd: 0.04, pass_td: 6.0, pass_fd: 0, int: -2.0, pick6: 0,
           pass_40: 0, pass_td_40: 0, pass_td_50: 0, pass_300: 0, pass_400: 0, comp_25: 0,
           rush_yd: 0.10, rush_td: 6.0, rush_fd: 0, rush_40: 0, rush_td_40: 0, rush_td_50: 0, rush_100: 0, rush_200: 0, car_20: 0,
@@ -1656,6 +1656,7 @@
 
         var fields = [
           ["pass_yd", "Pass Yard"], ["pass_td", "Pass TD"], ["pass_fd", "Pass 1st Down"], ["int", "Interception"],
+          ["pick6", "Pick 6 Thrown"], ["pass_40", "40+ Pass Comp"], ["pass_td_40", "40+ Pass TD"], ["pass_td_50", "50+ Pass TD"],
           ["rush_yd", "Rush Yard"], ["rush_td", "Rush TD"], ["rush_fd", "Rush 1st Down"], ["rush_100", "100+ Rush Yds"],
           ["rec", "Reception (PPR)"], ["rec_yd", "Rec Yard"], ["rec_td", "Rec TD"], ["rec_fd", "Rec 1st Down"],
           ["te_rec_bonus", "TE Rec Bonus"], ["te_fd_bonus", "TE 1st Down Bonus"], ["rec_td_40", "40+ Rec TD Bonus"], ["pass_300", "300+ Pass Yds"]
@@ -2142,6 +2143,7 @@
             state.scoring.pass_fd = sVal("pass_fd", 0);
             state.scoring.int = sVal("pass_int", -2.0);
             state.scoring.pick6 = sVal("pass_int_td", 0);
+            state.scoring.two_pt = sVal("pass_2pt", sVal("rec_2pt", sVal("rush_2pt", 2.0)));
             state.scoring.pass_40 = sVal("bonus_pass_cmp_40p", sVal("pass_cmp_40p", 0));
             state.scoring.pass_td_40 = sVal("bonus_pass_td_40p", sVal("pass_td_40p", 0));
             state.scoring.pass_td_50 = sVal("bonus_pass_td_50p", sVal("pass_td_50p", 0));
@@ -2172,6 +2174,7 @@
             state.scoring.comb_200 = sVal("bonus_rush_rec_yd_200", 0);
             state.scoring.fum = sVal("fum", 0);
             state.scoring.fum_lost = sVal("fum_lost", -2.0);
+            state.scoring.shortName = state.scoring.pass_td + "pt TD • " + state.scoring.rec + " PPR" + (state.scoring.te_rec_bonus ? " • +" + state.scoring.te_rec_bonus + " TEP" : "");
             state.mcCache = {};
             saveLS(KEY_SCORING, state.scoring);
           }
@@ -2571,7 +2574,7 @@
         } else if (action === "edit-scoring") {
           state.scoring[id] = Number(el.value) || 0;
           state.scoring.id = "custom";
-          state.scoring.shortName = "Custom Matrix";
+          state.scoring.shortName = state.scoring.pass_td + "pt TD • " + state.scoring.rec + " PPR (Custom)";
           state.mcCache = {};
           saveLS(KEY_SCORING, state.scoring);
           var actLgE = getActiveLeagueObj();
@@ -2605,6 +2608,8 @@
           loadCloudFeed().then(function () {
             if (savedLeague && savedLeague.platform === "sleeper" && savedLeague.sleeperLeagueId) {
               syncSleeperLeague(savedLeague.sleeperLeagueId);
+            } else if (state.radar.showThuFriActuals) {
+              fetchLiveThuFriActuals();
             }
           });
           if (!loadLS(KEY_TOUR, false)) {
