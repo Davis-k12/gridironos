@@ -335,10 +335,53 @@ def make_raw_line(
     }
 
 
-def build_sleeper_min_cache() -> Tuple[Dict[str, str], Dict[str, Dict[str, Any]]]:
-    """Fetch Sleeper active NFL player directory and return (name->sleeper_id, name->meta with IR/depth_chart)."""
-    name_to_sleeper: Dict[str, str] = {}
-    sleeper_meta: Dict[str, Dict[str, Any]] = {}
+NAME_SUFFIXES = {"jr", "sr", "ii", "iii", "iv", "v"}
+
+
+def name_parts(name: str) -> List[str]:
+    """Lowercase name words, letters/digits only, without a trailing Jr./Sr./II/III/IV/V."""
+    parts = ["".join(ch for ch in w if ch.isalnum()) for w in str(name).lower().split()]
+    parts = [w for w in parts if w]
+    while len(parts) > 2 and parts[-1] in NAME_SUFFIXES:
+        parts.pop()
+    return parts
+
+
+def match_sleeper_player(directory: List[Dict[str, Any]], gsis_id: str, name: str, pos: str, team: str) -> Dict[str, Any]:
+    """Find a player's Sleeper record, or {} when there is no single safe match.
+
+    Order: official GSIS id, then name ignoring Jr./Sr./III, then last name + team + position
+    (covers nicknames such as Bam / Zonovan Knight).
+    """
+    team = "LAR" if team == "LA" else team
+    if gsis_id:
+        for m in directory:
+            if m["gsis_id"] == gsis_id:
+                return m
+    parts = name_parts(name)
+    if not parts:
+        return {}
+    key = "".join(parts)
+    named = [m for m in directory if m["key"] == key]
+    # Prefer the same position; a player listed at another position still counts if name and team agree
+    hits = [m for m in named if m["pos"] == pos] or [m for m in named if m["team"] == team]
+    if len(hits) > 1:
+        hits = [m for m in hits if m["team"] == team] or hits
+    if len(hits) == 1:
+        return hits[0]
+    if hits:
+        return {}
+    hits = [m for m in directory if m["last"] == parts[-1] and m["pos"] == pos and m["team"] == team]
+    # Require the same first initial or a different player could be picked up; nicknames only pass if nobody else fits
+    same_initial = [m for m in hits if m["key"][:1] == key[:1]]
+    if len(same_initial) == 1:
+        return same_initial[0]
+    return hits[0] if len(hits) == 1 else {}
+
+
+def build_sleeper_min_cache() -> List[Dict[str, Any]]:
+    """Fetch Sleeper active NFL player directory (ids, injury/roster status, depth chart) for match_sleeper_player."""
+    directory: List[Dict[str, Any]] = []
     try:
         resp = requests.get("https://api.sleeper.app/v1/players/nfl", timeout=35)
         resp.raise_for_status()
@@ -346,6 +389,9 @@ def build_sleeper_min_cache() -> Tuple[Dict[str, str], Dict[str, Dict[str, Any]]
         compact: Dict[str, Dict[str, Any]] = {}
         for sid, p in raw.items():
             pos = p.get("position")
+            is_fullback = pos == "FB"
+            if is_fullback:
+                pos = "RB"  # nflverse and Sleeper fantasy leagues both treat fullbacks as RBs
             if pos not in ("QB", "RB", "WR", "TE"):
                 continue
             if not p.get("active") and not p.get("team"):
@@ -358,6 +404,8 @@ def build_sleeper_min_cache() -> Tuple[Dict[str, str], Dict[str, Dict[str, Any]]
                 dco = int(dco) if dco is not None else None
             except Exception:
                 dco = None
+            if is_fullback:
+                dco = None  # fullback depth order isn't comparable to the RB depth chart
             compact[sid] = {
                 "n": full_name,
                 "p": pos,
@@ -367,16 +415,21 @@ def build_sleeper_min_cache() -> Tuple[Dict[str, str], Dict[str, Dict[str, Any]]
                 "dc": dco,
                 "a": p.get("age"),
             }
-            norm = "".join(ch for ch in full_name.lower() if ch.isalnum())
-            if norm:
-                name_to_sleeper[norm] = sid
-                sleeper_meta[norm] = {
-                    "sleeper_id": sid,
-                    "injury_status": inj_st,
-                    "roster_status": ros_st,
-                    "depth_chart_order": dco,
-                    "team": str(p.get("team") or "").upper(),
-                }
+            parts = name_parts(full_name)
+            if parts:
+                directory.append(
+                    {
+                        "sleeper_id": sid,
+                        "gsis_id": str(p.get("gsis_id") or "").strip(),
+                        "key": "".join(parts),
+                        "last": parts[-1],
+                        "pos": pos,
+                        "injury_status": inj_st,
+                        "roster_status": ros_st,
+                        "depth_chart_order": dco,
+                        "team": str(p.get("team") or "").upper(),
+                    }
+                )
         with open(DATA_DIR / "sleeper_players_min.json", "w", encoding="utf-8") as f:
             json.dump(
                 {"updated_utc": dt.datetime.utcnow().isoformat() + "Z", "players": compact},
@@ -386,7 +439,7 @@ def build_sleeper_min_cache() -> Tuple[Dict[str, str], Dict[str, Dict[str, Any]]
         print(f"Cached {len(compact)} active Sleeper skill players (with IR & depth chart order).")
     except Exception as exc:
         print(f"Warning: Sleeper cache refresh skipped ({exc})")
-    return name_to_sleeper, sleeper_meta
+    return directory
 
 
 def normalize_sb_url(url: str) -> str:
@@ -481,7 +534,7 @@ def main() -> None:
     max_completed_week = max(1, target_week - 1)
     print(f"Building GridironOS V3.1 Radar for Season {season}, Target Week {target_week} (data through Wk {max_completed_week})...")
 
-    name_to_sleeper, sleeper_meta = build_sleeper_min_cache()
+    sleeper_directory = build_sleeper_min_cache()
 
     pstats_all = nfl.load_player_stats(seasons=[season], summary_level="week").to_pandas()
     schedules = nfl.load_schedules(seasons=[season]).to_pandas()
@@ -603,8 +656,7 @@ def main() -> None:
             continue
 
         # Live Sleeper IR / Out / PUP / Practice Squad / Depth-Chart Starter Gate
-        norm_nm = "".join(ch for ch in name.lower() if ch.isalnum())
-        s_meta = sleeper_meta.get(norm_nm, {})
+        s_meta = match_sleeper_player(sleeper_directory, str(pid), name, pos, team)
         s_inj = s_meta.get("injury_status", "")
         s_ros = s_meta.get("roster_status", "")
         s_dc = s_meta.get("depth_chart_order")
@@ -770,10 +822,9 @@ def main() -> None:
             "Starter" if s_ppg >= (16.5 if pos == "QB" else 12.5 if pos in ("RB", "WR") else 9.5) else "Sleeper"
         )
 
-        norm_key = "".join(ch for ch in name.lower() if ch.isalnum())
         record: Dict[str, Any] = {
             "id": str(pid),
-            "sleeper_id": name_to_sleeper.get(norm_key, ""),
+            "sleeper_id": s_meta.get("sleeper_id", ""),
             "name": name,
             "pos": pos,
             "team": team,
