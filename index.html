@@ -1935,6 +1935,7 @@
         saveLS(KEY_ACTIVE_LEAGUE, lg.uid);
         applySavedLocations();
         renderAll();
+        if (state.radar.showThuFriActuals) fetchLiveThuFriActuals();
         if (!skipToast) showToast("Switched to " + state.leagueName, "success");
         return lg;
       }
@@ -1987,25 +1988,26 @@
       }
 
       async function fetchLiveThuFriActuals() {
-        var thuPlayers = state.radar.players.filter(function (p) { return p.slate === "thufri"; });
-        if (thuPlayers.length === 0) return;
+        var allPlayers = state.radar.players || [];
+        if (allPlayers.length === 0) return;
         var season = 2026;
         var wk = state.cloudFeed.week || 16;
         var activeLg = getActiveLeagueObj();
         try {
-          showToast("Fetching live Week " + wk + " Thu/Fri scores (" + (state.scoring.shortName || "League Scoring") + ")...");
           var leaguePtsMap = {};
+          var fromMatchups = 0;
           if (activeLg && activeLg.platform === "sleeper" && activeLg.sleeperLeagueId) {
             try {
-              var mRes = await fetch(SLEEPER_BASE + "/league/" + activeLg.sleeperLeagueId + "/matchups/" + wk);
+              var mRes = await fetch(SLEEPER_BASE + "/league/" + activeLg.sleeperLeagueId + "/matchups/" + wk, { cache: "no-store" });
               if (mRes.ok) {
                 var matchups = await mRes.json();
                 if (Array.isArray(matchups)) {
                   matchups.forEach(function (m) {
                     var pp = m.players_points || {};
                     Object.keys(pp).forEach(function (sid) {
-                      if (pp[sid] !== null && pp[sid] !== undefined) {
-                        leaguePtsMap[String(sid)] = Number(Number(pp[sid]).toFixed(1));
+                      var val = Number(pp[sid]);
+                      if (pp[sid] !== null && pp[sid] !== undefined && !isNaN(val) && val !== 0) {
+                        leaguePtsMap[String(sid)] = Number(val.toFixed(1));
                       }
                     });
                   });
@@ -2016,20 +2018,22 @@
 
           var stats = {};
           try {
-            var res = await fetch(SLEEPER_BASE + "/stats/nfl/regular/" + season + "/" + wk);
+            var res = await fetch(SLEEPER_BASE + "/stats/nfl/regular/" + season + "/" + wk, { cache: "no-store" });
             if (res.ok) stats = (await res.json()) || {};
           } catch (se) {}
 
           var filled = 0;
           var sc = state.scoring;
-          thuPlayers.forEach(function (p) {
+          allPlayers.forEach(function (p) {
             if (!p.sleeper_id) return;
             var sid = String(p.sleeper_id);
             if (leaguePtsMap[sid] !== undefined) {
               p.actualThuFri = leaguePtsMap[sid];
               filled++;
+              fromMatchups++;
               return;
             }
+            if (p.slate !== "thufri") return;
             var st = stats[sid];
             if (!st) return;
             var pts = null;
@@ -2054,12 +2058,12 @@
           });
           if (filled > 0) {
             renderBreakoutTab();
-            showToast("Loaded " + filled + " live Thu/Fri actuals using league scoring!", "success");
+            showToast("Loaded " + filled + " live actuals (" + fromMatchups + " exact from Sleeper league)!", "success");
           } else {
-            showToast("No Week " + wk + " Thu/Fri stats published on Sleeper yet.");
+            showToast("No live Week " + wk + " league actuals found yet.");
           }
         } catch (e) {
-          showToast("Could not fetch live Thu/Fri stats: " + e.message);
+          showToast("Could not fetch live actuals: " + e.message);
         }
       }
 
@@ -2170,6 +2174,7 @@
           persistLeagueState({ sleeperLeagueId: leagueId });
           closeConnectModal();
           renderAll();
+          if (state.radar.showThuFriActuals) fetchLiveThuFriActuals();
           showToast("Synced & saved Sleeper League: " + state.leagueName, "success");
         } catch (e) {
           showToast("Sleeper sync failed: " + e.message);
