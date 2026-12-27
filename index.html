@@ -813,6 +813,7 @@
         sleeperLeagues: [],
         espnTeams: [],
         espnLeagueName: "",
+        espnScoring: null,
         tourStep: 0,
         inspectedId: null
       };
@@ -1713,9 +1714,19 @@
             + "</div>";
         } else if (ct === "yahoo") {
           bodyHtml = '<div class="stack">'
+            + '<div class="form-grid">'
+            + '<div><label class="label">League Name</label><input id="inp-yahoo-name" type="text" class="input" placeholder="e.g. Yahoo 12T PPR" /></div>'
+            + '<div><label class="label">League Scoring Format</label><select id="inp-yahoo-scoring" class="select">'
+            + '<option value="full_ppr">Full PPR (4pt Pass TD)</option>'
+            + '<option value="half_ppr">Half PPR (4pt Pass TD)</option>'
+            + '<option value="super_tep">Super TEP + Big Play (6pt Pass TD)</option>'
+            + '<option value="dynasty_sflex_tep">Dynasty SFLEX + 0.5 TEP (6pt)</option>'
+            + '<option value="keep">Keep Current Custom Matrix</option>'
+            + '</select></div>'
+            + '</div>'
             + '<label class="label">Paste Roster Player Names (One per line or comma-separated)</label>'
             + '<textarea id="inp-yahoo-paste" rows="5" class="textarea mono" placeholder="Joe Burrow&#10;Jahmyr Gibbs&#10;George Pickens&#10;Brock Bowers&#10;Isaiah Likely"></textarea>'
-            + '<button type="button" class="btn btn-cyan-solid" data-action="import-yahoo">Map Roster to ★ MY ROSTER</button>'
+            + '<button type="button" class="btn btn-cyan-solid" data-action="import-yahoo">Map Roster &amp; Scoring to ★ MY ROSTER</button>'
             + "</div>";
         } else {
           var sample = buildStrictTelemetryPayload();
@@ -1978,28 +1989,54 @@
       async function fetchLiveThuFriActuals() {
         var thuPlayers = state.radar.players.filter(function (p) { return p.slate === "thufri"; });
         if (thuPlayers.length === 0) return;
-        var alreadyHas = thuPlayers.some(function (p) { return p.actualThuFri !== undefined && p.actualThuFri !== null; });
-        if (alreadyHas) return;
         var season = 2026;
         var wk = state.cloudFeed.week || 16;
+        var activeLg = getActiveLeagueObj();
         try {
-          showToast("Fetching live Week " + wk + " Thu/Fri box scores from Sleeper...");
-          var res = await fetch(SLEEPER_BASE + "/stats/nfl/regular/" + season + "/" + wk);
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          var stats = await res.json();
-          if (!stats || typeof stats !== "object") return;
+          showToast("Fetching live Week " + wk + " Thu/Fri scores (" + (state.scoring.shortName || "League Scoring") + ")...");
+          var leaguePtsMap = {};
+          if (activeLg && activeLg.platform === "sleeper" && activeLg.sleeperLeagueId) {
+            try {
+              var mRes = await fetch(SLEEPER_BASE + "/league/" + activeLg.sleeperLeagueId + "/matchups/" + wk);
+              if (mRes.ok) {
+                var matchups = await mRes.json();
+                if (Array.isArray(matchups)) {
+                  matchups.forEach(function (m) {
+                    var pp = m.players_points || {};
+                    Object.keys(pp).forEach(function (sid) {
+                      if (pp[sid] !== null && pp[sid] !== undefined) {
+                        leaguePtsMap[String(sid)] = Number(Number(pp[sid]).toFixed(1));
+                      }
+                    });
+                  });
+                }
+              }
+            } catch (me) {}
+          }
+
+          var stats = {};
+          try {
+            var res = await fetch(SLEEPER_BASE + "/stats/nfl/regular/" + season + "/" + wk);
+            if (res.ok) stats = (await res.json()) || {};
+          } catch (se) {}
+
           var filled = 0;
           var sc = state.scoring;
           thuPlayers.forEach(function (p) {
             if (!p.sleeper_id) return;
-            var st = stats[String(p.sleeper_id)];
+            var sid = String(p.sleeper_id);
+            if (leaguePtsMap[sid] !== undefined) {
+              p.actualThuFri = leaguePtsMap[sid];
+              filled++;
+              return;
+            }
+            var st = stats[sid];
             if (!st) return;
-            // Compute using active scoring matrix if raw stat keys exist, else fallback to Sleeper pts_ppr
             var pts = null;
             if (st.pass_yd || st.rush_yd || st.rec || st.rec_yd || st.pass_td || st.rush_td || st.rec_td) {
               var rawActual = {
                 py: Number(st.pass_yd || 0), ptd: Number(st.pass_td || 0), pc: Number(st.pass_cmp || 0),
-                pfd: Number(st.pass_fd || 0), pi: Number(st.pass_int || 0), p40: Number(st.pass_40p || 0),
+                pfd: Number(st.pass_fd || 0), pi: Number(st.pass_int || 0), p40: Number(st.pass_cmp_40p || st.pass_40p || 0),
                 ry: Number(st.rush_yd || 0), rtd: Number(st.rush_td || 0), ra: Number(st.rush_att || 0),
                 rfd: Number(st.rush_fd || 0), r40: Number(st.rush_40p || 0),
                 re: Number(st.rec || 0), rcy: Number(st.rec_yd || 0), rct: Number(st.rec_td || 0),
@@ -2017,7 +2054,7 @@
           });
           if (filled > 0) {
             renderBreakoutTab();
-            showToast("Loaded " + filled + " live Thu/Fri actuals!", "success");
+            showToast("Loaded " + filled + " live Thu/Fri actuals using league scoring!", "success");
           } else {
             showToast("No Week " + wk + " Thu/Fri stats published on Sleeper yet.");
           }
@@ -2058,16 +2095,46 @@
           var rosters = results[2] || [];
           if (lg && lg.scoring_settings) {
             var ss = lg.scoring_settings;
+            function sVal(k, def) { return ss[k] !== undefined ? Number(ss[k]) : def; }
             state.scoring = JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr));
             state.scoring.id = "sleeper_auto";
             state.scoring.name = lg.name + " (Sleeper)";
             state.scoring.shortName = "Sleeper Auto";
-            state.scoring.pass_td = Number(ss.pass_td !== undefined ? ss.pass_td : 4);
-            state.scoring.rec = Number(ss.rec !== undefined ? ss.rec : 1);
-            state.scoring.te_rec_bonus = Number(ss.bonus_rec_te || 0);
-            state.scoring.pass_fd = Number(ss.pass_fd || 0);
-            state.scoring.rush_fd = Number(ss.rush_fd || 0);
-            state.scoring.rec_fd = Number(ss.rec_fd || 0);
+            state.scoring.pass_yd = sVal("pass_yd", 0.04);
+            state.scoring.pass_td = sVal("pass_td", 4.0);
+            state.scoring.pass_fd = sVal("pass_fd", 0);
+            state.scoring.int = sVal("pass_int", -2.0);
+            state.scoring.pick6 = sVal("pass_int_td", 0);
+            state.scoring.pass_40 = sVal("bonus_pass_cmp_40p", sVal("pass_cmp_40p", 0));
+            state.scoring.pass_td_40 = sVal("bonus_pass_td_40p", sVal("pass_td_40p", 0));
+            state.scoring.pass_td_50 = sVal("bonus_pass_td_50p", sVal("pass_td_50p", 0));
+            state.scoring.pass_300 = sVal("bonus_pass_yd_300", 0);
+            state.scoring.pass_400 = sVal("bonus_pass_yd_400", 0);
+            state.scoring.comp_25 = sVal("bonus_pass_cmp_25", 0);
+            state.scoring.rush_yd = sVal("rush_yd", 0.10);
+            state.scoring.rush_td = sVal("rush_td", 6.0);
+            state.scoring.rush_fd = sVal("rush_fd", 0);
+            state.scoring.rush_40 = sVal("bonus_rush_40p", sVal("rush_40p", 0));
+            state.scoring.rush_td_40 = sVal("bonus_rush_td_40p", sVal("rush_td_40p", 0));
+            state.scoring.rush_td_50 = sVal("bonus_rush_td_50p", sVal("rush_td_50p", 0));
+            state.scoring.rush_100 = sVal("bonus_rush_yd_100", 0);
+            state.scoring.rush_200 = sVal("bonus_rush_yd_200", 0);
+            state.scoring.car_20 = sVal("bonus_rush_att_20", 0);
+            state.scoring.rec = sVal("rec", 1.0);
+            state.scoring.rec_yd = sVal("rec_yd", 0.10);
+            state.scoring.rec_td = sVal("rec_td", 6.0);
+            state.scoring.rec_fd = sVal("rec_fd", 0);
+            state.scoring.rec_40 = sVal("bonus_rec_40p", sVal("rec_40p", 0));
+            state.scoring.rec_td_40 = sVal("bonus_rec_td_40p", sVal("rec_td_40p", 0));
+            state.scoring.rec_td_50 = sVal("bonus_rec_td_50p", sVal("rec_td_50p", 0));
+            state.scoring.rec_100 = sVal("bonus_rec_yd_100", 0);
+            state.scoring.rec_200 = sVal("bonus_rec_yd_200", 0);
+            state.scoring.te_rec_bonus = sVal("bonus_rec_te", 0);
+            state.scoring.te_fd_bonus = sVal("bonus_fd_te", 0);
+            state.scoring.comb_100 = sVal("bonus_rush_rec_yd_100", 0);
+            state.scoring.comb_200 = sVal("bonus_rush_rec_yd_200", 0);
+            state.scoring.fum = sVal("fum", 0);
+            state.scoring.fum_lost = sVal("fum_lost", -2.0);
             state.mcCache = {};
             saveLS(KEY_SCORING, state.scoring);
           }
@@ -2109,6 +2176,43 @@
         }
       }
 
+      function parseEspnScoring(scoringSettings, leagueName) {
+        if (!scoringSettings || !Array.isArray(scoringSettings.scoringItems)) return null;
+        var sc = JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr));
+        sc.id = "espn_auto";
+        sc.name = (leagueName || "ESPN League") + " (ESPN)";
+        sc.shortName = "ESPN Auto";
+        // Reset base stats to 0 before applying ESPN's explicit scoringItems
+        sc.pass_yd = 0; sc.pass_td = 0; sc.pass_fd = 0; sc.int = 0;
+        sc.rush_yd = 0; sc.rush_td = 0; sc.rush_fd = 0;
+        sc.rec = 0; sc.rec_yd = 0; sc.rec_td = 0; sc.rec_fd = 0;
+        sc.fum_lost = 0;
+        var map = {
+          3: "pass_yd", 4: "pass_td", 15: "pass_td_40", 16: "pass_td_50",
+          17: "pass_300", 18: "pass_400", 20: "int",
+          24: "rush_yd", 25: "rush_td", 35: "rush_td_40", 36: "rush_td_50",
+          37: "rush_100", 38: "rush_200",
+          42: "rec_yd", 43: "rec_td", 44: "rec_td_40", 45: "rec_td_50",
+          53: "rec", 56: "rec_100", 57: "rec_200",
+          72: "fum_lost", 73: "fum",
+          214: "pass_fd", 215: "rush_fd", 216: "rec_fd"
+        };
+        scoringSettings.scoringItems.forEach(function (item) {
+          var key = map[item.statId];
+          if (key) {
+            var val = Number(item.points || 0);
+            if (item.pointsOverrides && item.pointsOverrides["16"] !== undefined) {
+              val = Number(item.pointsOverrides["16"]);
+            }
+            sc[key] = val;
+          }
+        });
+        if (!sc.pass_yd) sc.pass_yd = 0.04;
+        if (!sc.rush_yd) sc.rush_yd = 0.10;
+        if (!sc.rec_yd) sc.rec_yd = 0.10;
+        return sc;
+      }
+
       async function syncEspnLeague() {
         var idEl = document.getElementById("inp-espn-id");
         var sEl = document.getElementById("inp-espn-season");
@@ -2133,8 +2237,9 @@
           }
           state.espnTeams = (data && data.teams) || [];
           state.espnLeagueName = (data && data.settings && data.settings.name) || ("ESPN League " + leagueId);
+          state.espnScoring = parseEspnScoring(data && data.settings && data.settings.scoringSettings, state.espnLeagueName);
           openConnectModal("espn");
-          showToast("Fetched " + state.espnTeams.length + " ESPN teams — select yours!", "success");
+          showToast("Fetched " + state.espnTeams.length + " ESPN teams & scoring rules — select yours!", "success");
         } catch (e) {
           showToast(e.message);
         }
@@ -2152,6 +2257,11 @@
         state.radar.players.forEach(function (p) {
           p.loc = owned[normName(p.name)] || "FA";
         });
+        if (state.espnScoring) {
+          state.scoring = JSON.parse(JSON.stringify(state.espnScoring));
+          state.mcCache = {};
+          saveLS(KEY_SCORING, state.scoring);
+        }
         state.leagueName = state.espnLeagueName || "ESPN League";
         state.platform = "espn";
         state.isLive = true;
@@ -2259,19 +2369,29 @@
         }
         else if (action === "import-yahoo") {
           var txt = (document.getElementById("inp-yahoo-paste") || {}).value || "";
+          var lgNameEl = document.getElementById("inp-yahoo-name");
+          var scSelEl = document.getElementById("inp-yahoo-scoring");
+          var customName = (lgNameEl && lgNameEl.value.trim()) ? lgNameEl.value.trim() : "Custom Imported Roster";
+          var scKey = scSelEl ? scSelEl.value : "keep";
+          if (scKey && scKey !== "keep" && SCORING_PRESETS[scKey]) {
+            state.scoring = JSON.parse(JSON.stringify(SCORING_PRESETS[scKey]));
+            state.mcCache = {};
+            saveLS(KEY_SCORING, state.scoring);
+          }
           var names = txt.split(/[\n,]+/).map(function (s) { return normName(s.trim()); }).filter(Boolean);
           var hits = 0;
           state.radar.players.forEach(function (p) {
             if (names.indexOf(normName(p.name)) !== -1) { p.loc = "MINE"; hits++; }
+            else { p.loc = "FA"; }
           });
-          state.leagueName = "Custom Imported Roster";
+          state.leagueName = customName;
           state.platform = "custom";
           state.isLive = true;
-          state.connLabel = "Custom (" + hits + " Matched)";
+          state.connLabel = customName;
           persistLeagueState({ sleeperLeagueId: null });
           closeConnectModal();
           renderAll();
-          showToast("Matched & saved " + hits + " players to ★ MY ROSTER!", "success");
+          showToast("Saved " + customName + " (" + hits + " players + " + state.scoring.shortName + ")!", "success");
         }
         else if (action === "toggle-telemetry") {
           state.telemetryOptIn = !state.telemetryOptIn;
