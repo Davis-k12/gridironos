@@ -2,7 +2,7 @@
 POS = ["QB", "RB", "WR", "TE"]
 
 # The blend. Must add to 1.
-WEIGHTS = {"production": 0.40, "opportunity": 0.30, "capital": 0.15, "age": 0.15}
+WEIGHTS = {"production": 0.40, "opportunity": 0.30, "capital": 0.05, "age": 0.25}
 
 # Production: how much each of the last three seasons counts (newest first), times games played.
 SEASON_WEIGHTS = [0.60, 0.28, 0.12]
