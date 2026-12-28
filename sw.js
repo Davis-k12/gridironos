@@ -3,7 +3,8 @@
    The saved copy is used only when the connection fails or takes too long. */
 var CACHE = "gridironos-v1";
 var CORE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png",
-  "/data/weekly_radar.json", "/data/accuracy.json", "/data/sleeper_players_min.json"];
+  "/data/weekly_radar.json", "/data/accuracy.json", "/data/sleeper_players_min.json", "/data/player_ids.json",
+  "/js/dynasty-store.js", "/js/dynasty-sync.js", "/js/dynasty-import.js"];
 var WAIT_MS = 6000;
 
 self.addEventListener("install", function (e) {

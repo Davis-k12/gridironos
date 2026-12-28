@@ -618,6 +618,9 @@
   <div id="connect-mount"></div>
   <div id="csv-mount"></div>
 
+  <script src="./js/dynasty-store.js"></script>
+  <script src="./js/dynasty-sync.js"></script>
+  <script src="./js/dynasty-import.js"></script>
   <script>
     (function () {
       "use strict";
@@ -2042,6 +2045,7 @@
 
         var html = '<div class="two-col">'
           + '<div class="stack">'
+          + (!isR && DYN ? '<div class="card card-pad stack"><div style="font-weight:800;color:#a78bfa;font-size:13px;">League Data</div><div class="stack" id="dynasty-data" style="gap:10px;">' + dynastyCard() + "</div></div>" : "")
           + '<div class="card card-pad row-between">'
           + '<div class="row"><span class="kpi-label">' + esc(draftFormatLabel(getDraftFormat(mode)) + " Strategy:") + "</span>" + stratBtns
           + (isR ? '<button type="button" class="btn btn-sm btn-amber" data-action="toggle-bye-mode">Bye: ' + (ws.byeMode === "spread" ? "Spread" : "Punt-a-Week") + "</button>" : "")
@@ -2568,9 +2572,11 @@
 
       function persistLeagueState(extra) {
         var locByName = {};
+        var locById = Object.assign({}, extra && extra.locById);
         state.radar.players.forEach(function (p) {
           if (p.loc === "MINE" || p.loc === "OTHER") {
             locByName[normName(p.name)] = p.loc;
+            locById[p.id] = p.loc;
           }
         });
         var uid = (extra && extra.uid)
@@ -2594,6 +2600,7 @@
           chopTeams: state.chop.live ? state.chop.teams : null,
           chopMeta: state.chop.live ? { week: state.chop.week, myTeamId: state.chop.myTeamId, type: state.chop.type, updated: state.chop.updated, mine: state.myWeek } : null,
           locByName: locByName,
+          locById: locById,
           manualLocs: prev.manualLocs || {}
         };
 
@@ -2612,7 +2619,7 @@
         if (active && active.locByName) {
           state.radar.players.forEach(function (p) {
             var nm = normName(p.name);
-            p.loc = active.locByName[nm] || "FA";
+            p.loc = (active.locById && active.locById[p.id]) || active.locByName[nm] || "FA";
           });
         }
         state.radar.players.forEach(function (p) {
@@ -2659,6 +2666,7 @@
         state.savedLeagues = state.savedLeagues.filter(function (l) { return l.uid !== uid; });
         saveLS(KEY_LEAGUES, state.savedLeagues);
         dropDraft(uid);
+        if (DYN) window.DynastyStore.remove(uid).catch(function () {});
         if (state.activeLeagueUid === uid) {
           if (state.savedLeagues.length > 0) {
             activateLeague(state.savedLeagues[0].uid, false);
@@ -3062,11 +3070,172 @@
           persistLeagueState({ sleeperLeagueId: leagueId });
           closeConnectModal();
           renderAll();
+          syncSleeperDynasty(lg, users, rosters);
           if (state.radar.showThuFriActuals) fetchLiveThuFriActuals();
           showToast("Synced & saved Sleeper League: " + state.leagueName, "success");
         } catch (e) {
           showToast("Sleeper sync failed: " + e.message);
         }
+      }
+
+      /* ---- Dynasty league data (js/dynasty-*.js): rosters with taxi and IR, future picks. Kept on this device only. ---- */
+      var DYN = window.DynastySync && window.DynastyStore && window.DynastyImport ? window.DynastySync : null;
+      var indexPromise = null;
+      var DYNASTY_FRESH_MS = 15 * 60 * 1000;
+      function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error("no answer"); return r.json(); }); }
+      // Player records. Resolves to null if the file can't load, and everything falls back to names.
+      function playerIndex() {
+        if (!DYN) return Promise.resolve(null);
+        if (!indexPromise) indexPromise = getJson("./data/player_ids.json").then(function (j) {
+          var ix = DYN.buildIndex(j);
+          if (!ix.count) throw new Error("empty");
+          return ix;
+        }).catch(function () { indexPromise = null; return null; });
+        return indexPromise;
+      }
+      async function saveDynasty(make) {
+        if (!DYN) return null;
+        var uid = state.activeLeagueUid, note = "";
+        try { await DYN.save(make()); } catch (e) { note = e.message; }
+        await showDynasty(uid, note);
+        return note;
+      }
+      async function syncSleeperDynasty(lg, users, rosters) {
+        if (!DYN || !DYN.wantsDynasty(lg)) return;
+        var uid = "sleeper_" + lg.league_id;
+        try {
+          var old = await window.DynastyStore.get(uid);
+          if (old && !state.dynastyForce && Date.now() - old.syncedAt < DYNASTY_FRESH_MS) return showDynasty(uid, "");
+          state.dynastyForce = false;
+          var base = SLEEPER_BASE + "/league/" + lg.league_id;
+          var got = await Promise.all([
+            playerIndex(),
+            getJson(base + "/traded_picks").catch(function () { return null; }),
+            getJson(base + "/drafts").catch(function () { return []; }),
+            getJson("./data/sleeper_players_min.json").then(function (j) { return j.players; }).catch(function () { return null; })
+          ]);
+          if (!got[0]) return showDynasty(uid, "the player ID file did not load");
+          if (!Array.isArray(got[1])) got[1] = null;
+          var data = DYN.fromSleeper({ league: lg, users: users, rosters: rosters, traded: got[1], drafts: got[2], isMine: isMySleeperRoster }, got[0], got[3]);
+          await DYN.save(data);
+          await showDynasty(uid, got[1] ? "" : "future picks did not load, so any saved picks were kept", true);
+        } catch (e) { showDynasty(uid, e.message); }
+      }
+      // Loads the saved copy for the open league and redraws the card if it is on screen
+      async function showDynasty(uid, note, fresh) {
+        if (!DYN) return;
+        var lg = uid ? await window.DynastyStore.get(uid).catch(function () { return null; }) : null;
+        if (uid !== state.activeLeagueUid) return;
+        state.dynasty = { uid: uid, league: lg, note: note || "", fresh: !!fresh };
+        var el = document.getElementById("dynasty-data");
+        if (el) el.innerHTML = dynastyCard();
+      }
+      function pickName(k, names) { return k.season + " Rd " + k.round + (k.traded ? " (from " + esc(names[k.from] || "?") + ")" : ""); }
+      function dynastyCard() {
+        var d = state.dynasty, saved = getActiveLeagueObj();
+        if (!d || d.uid !== state.activeLeagueUid) { setTimeout(showDynasty, 0, state.activeLeagueUid, ""); return '<div class="kpi-sub">Loading your league data...</div>'; }
+        var lg = d.league;
+        var buttons = (saved && saved.platform === "sleeper" ? '<button type="button" class="btn btn-xs btn-cyan" data-action="dynasty-sync">Sync now</button>'
+            : saved && saved.platform === "espn" ? '<button type="button" class="btn btn-xs btn-rose" data-action="news-espn">Sync ESPN again</button>' : "")
+          + '<button type="button" class="btn btn-xs" data-action="dynasty-import">Import a file</button>';
+        var warn = d.note ? '<div class="kpi-box" style="border-color:rgba(245,158,11,0.5);font-size:12px;color:#fcd34d;">Heads up: ' + esc(d.note) + "." + (lg && !d.fresh ? " You are seeing the last good copy." : "") + "</div>" : "";
+        if (!lg) {
+          return warn + '<div style="font-size:12px;color:#94a3b8;line-height:1.55;">' + (saved && saved.platform === "sleeper"
+            ? "This Sleeper league is not set up as dynasty or keeper, so there is no taxi squad or future pick data to load."
+            : saved && saved.platform === "espn" ? "Sync this ESPN league again to load its rosters here."
+            : "Connect a dynasty or keeper league, or import a file, to see rosters, taxi squads and future picks here.") + '</div><div class="row">' + buttons + "</div>";
+        }
+        var names = {}, mine = lg.teams.find(function (t) { return t.mine; });
+        lg.teams.forEach(function (t) { names[t.id] = t.name; });
+        var review = lg.players.filter(function (p) { return p.how === "review"; });
+        var count = lg.players.length;
+        function box(label, val) { return '<div class="kpi-box" style="padding:8px;"><div class="kpi-label">' + label + '</div><div class="mono" style="font-size:15px;font-weight:800;">' + val + "</div></div>"; }
+        var myHtml = "";
+        if (mine) {
+          var my = lg.players.filter(function (p) { return p.team === mine.id; });
+          myHtml = '<div style="font-weight:800;font-size:13px;">' + esc(mine.name) + "</div>"
+            + [["starter", "Starters"], ["bench", "Bench"], ["taxi", "Taxi"], ["ir", "IR"]].map(function (s) {
+              var l = my.filter(function (p) { return p.status === s[0]; });
+              return l.length ? '<div style="font-size:12px;line-height:1.5;"><span class="kpi-label">' + s[1] + " (" + l.length + ")</span><br>" + l.map(function (p) { return esc(p.name) + (p.pos ? " (" + esc(p.pos) + ")" : ""); }).join(", ") + "</div>" : "";
+            }).join("")
+            + '<div style="font-size:12px;line-height:1.5;"><span class="kpi-label">Future picks</span><br>' + (lg.picks
+              ? (lg.picks.filter(function (k) { return k.owner === mine.id; }).map(function (k) { return pickName(k, names); }).join(", ") || "None")
+                + (lg.picks.some(function (k) { return k.from === mine.id && k.owner !== mine.id; }) ? '<br><span style="color:#94a3b8;">Traded away: ' + lg.picks.filter(function (k) { return k.from === mine.id && k.owner !== mine.id; }).map(function (k) { return k.season + " Rd " + k.round + " (to " + esc(names[k.owner]) + ")"; }).join(", ") + "</span>" : "")
+              : "Not loaded. " + (lg.platform === "espn" ? "ESPN does not share future picks, so import them from a file." : "Import them from a file.")) + "</div>";
+        } else myHtml = '<div style="font-size:12px;color:#94a3b8;">Your team was not found in this league.</div>';
+        return warn
+          + '<div class="row-between"><strong style="color:#fff;">' + esc(lg.name) + '</strong><span class="kpi-sub">Synced ' + new Date(lg.syncedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "</span></div>"
+          + '<div class="three-col">' + box("Teams", lg.teams.length) + box("Players", count) + box("Matched", Math.floor(100 * (count - review.length) / count) + "%") + "</div>"
+          + myHtml
+          + (lg.pickNote ? '<div class="kpi-sub">' + esc(lg.pickNote) + "</div>" : "")
+          + (review.length ? '<div class="kpi-box" style="font-size:12px;"><strong style="color:#fcd34d;">Needs a look (' + review.length + ")</strong><br>These players could not be tied to one NFL record: " + review.slice(0, 12).map(function (p) { return esc(p.name); }).join(", ") + (review.length > 12 ? " and more" : "") + ".</div>" : "")
+          + (lg.problems && lg.problems.length ? '<div class="kpi-sub">' + lg.problems.length + " rostered player" + (lg.problems.length === 1 ? "" : "s") + " left out: kickers, or someone not in the player list yet.</div>" : "")
+          + (window.DynastyStore.isTemporary() ? '<div class="kpi-sub">This browser is blocking storage, so this will be gone when you close it.</div>' : "")
+          + '<div class="row">' + buttons + '</div><div class="kpi-sub">Saved on this device only.</div>';
+      }
+
+      function openDynastyImport(errorHtml, keep) {
+        var lg = state.dynasty && state.dynasty.league, v = keep || {};
+        var synced = lg && lg.platform !== "file";
+        document.getElementById("csv-mount").innerHTML = '<div class="backdrop"><div class="modal-box" id="dynasty-import-box" style="max-width:560px;">'
+          + '<div class="card-header"><strong>Import league data</strong><button type="button" class="btn btn-xs" data-action="close-csv" aria-label="Close">✕</button></div>'
+          + '<div class="modal-body stack" style="font-size:13px;color:#cbd5e1;line-height:1.55;">'
+          + "<div>" + (synced ? "Import future picks for <strong>" + esc(lg.name) + "</strong>. Download the pick list, change who owns each traded pick, then bring it back here."
+            : lg ? "Update <strong>" + esc(lg.name) + "</strong> with a new roster file, a picks file, or a JSON file with both."
+            : "Start with a roster file. You can add a picks file after that, or use one JSON file with both.") + "</div>"
+          + '<div class="row">' + (synced ? "" : '<button type="button" class="btn btn-xs" data-action="dynasty-template" data-id="rosters">Download roster template</button>')
+          + (lg ? '<button type="button" class="btn btn-xs" data-action="dynasty-template" data-id="picks">Download pick list</button>' : "") + "</div>"
+          + (lg ? "" : '<div class="form-grid"><div><label class="label" for="inp-dyn-name">League name</label><input id="inp-dyn-name" type="text" class="input" value="' + esc(v.name) + '" placeholder="My dynasty league" /></div>'
+            + '<div><label class="label" for="inp-dyn-team">Your team name (as in the file)</label><input id="inp-dyn-team" type="text" class="input" value="' + esc(v.team) + '" /></div></div>')
+          + '<div><label class="label" for="inp-dyn-file">Choose a CSV or JSON file</label><input id="inp-dyn-file" type="file" class="input" accept=".csv,.json,.txt,text/csv,application/json" /></div>'
+          + '<div><label class="label" for="inp-dyn-text">Or paste it here</label><textarea id="inp-dyn-text" rows="5" class="textarea mono">' + esc(v.text) + "</textarea></div>"
+          + (errorHtml || "")
+          + '<button type="button" class="btn btn-cyan-solid" data-action="dynasty-import-go">Import</button></div></div></div>';
+      }
+      async function runDynastyImport() {
+        function val(id) { var el = document.getElementById(id); return el ? el.value.trim() : ""; }
+        var fileEl = document.getElementById("inp-dyn-file");
+        var keep = { name: val("inp-dyn-name"), team: val("inp-dyn-team"), text: val("inp-dyn-text") };
+        var lg = state.dynasty && state.dynasty.uid === state.activeLeagueUid ? state.dynasty.league : null;
+        try {
+          var text = fileEl && fileEl.files && fileEl.files[0] ? await fileEl.files[0].text() : keep.text;
+          if (!lg && !keep.name) throw new Error("Type a name for this league first.");
+          var ix = await playerIndex();
+          if (!ix) throw new Error("The player list could not load. Check your connection and try again.");
+          var uid = lg ? lg.uid : "file_" + (normName(keep.name) || "league");
+          if (!lg && state.savedLeagues.some(function (l) { return l.uid === uid; })) throw new Error("You already have a league with that name. Open it first, then import.");
+          var next = window.DynastyImport.apply(text, lg, ix, { uid: uid, name: keep.name, myTeam: keep.team, season: 2026 });
+          if (next.platform === "file" && !next.teams.some(function (t) { return t.mine; })) throw new Error("No team in the file is named \"" + keep.team + "\". The teams are: " + next.teams.map(function (t) { return t.name; }).join(", ") + ".");
+          await DYN.save(next);
+          if (next.platform === "file") {
+            var mine = next.teams.find(function (t) { return t.mine; }).id, byId = {};
+            next.players.forEach(function (p) { byId[p.key] = p.team === mine ? "MINE" : "OTHER"; });
+            state.radar.players.forEach(function (p) { p.loc = byId[p.id] || "FA"; });
+            if (!lg) {
+              state.leagueName = next.name; state.platform = "custom"; state.isLive = true; state.connLabel = next.name;
+              state.leagueFormat = null; state.myIds = []; state.myWeek = null;
+              initDemoChop();
+            }
+            persistLeagueState({ uid: uid, sleeperLeagueId: null, locById: byId });
+          }
+          state.dynasty = { uid: state.activeLeagueUid, league: next, note: "" };
+          closeCsvModal();
+          state.activeTab = "dynasty";
+          renderAll();
+          showToast("Imported " + next.players.length + " players" + (next.picks ? " and " + next.picks.length + " picks" : ""), "success");
+        } catch (e) {
+          openDynastyImport('<div class="kpi-box" id="dynasty-import-error" style="border-color:rgba(244,63,94,0.5);color:#fda4af;"><strong>Nothing was changed.</strong> ' + esc(e.message) + (e.lines ? "<br>" + e.lines.slice(0, 8).map(esc).join("<br>") + (e.lines.length > 8 ? "<br>and " + (e.lines.length - 8) + " more" : "") : "") + "</div>", keep);
+        }
+      }
+      function downloadDynastyTemplate(kind) {
+        var lg = state.dynasty && state.dynasty.league;
+        var y = (lg && lg.season) || 2026;
+        var text = kind === "picks" ? window.DynastyImport.pickTemplate(lg, [y + 1, y + 2, y + 3], 4) : window.DynastyImport.TEMPLATES.rosters;
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+        a.download = kind === "picks" ? "gridironos-picks.csv" : "gridironos-rosters.csv";
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
       }
 
       function parseEspnScoring(scoringSettings, leagueName) {
@@ -3149,6 +3318,7 @@
             data = await pubRes.json();
           }
           state.espnTeams = (data && data.teams) || [];
+          state.espnData = data;
           state.espnLeagueName = (data && data.settings && data.settings.name) || ("ESPN League " + leagueId);
           state.espnFormat = espnFormat(data && data.settings);
           state.espnScoring = parseEspnScoring(data && data.settings && data.settings.scoringSettings, state.espnLeagueName);
@@ -3159,17 +3329,22 @@
         }
       }
 
-      function pickEspnTeam(teamId) {
-        var owned = {};
+      async function pickEspnTeam(teamId) {
+        // Match by ESPN's player ID first. Names are the backup for anyone the ID file doesn't have.
+        var ix = await playerIndex();
+        var owned = {}, ownedById = {};
         state.espnTeams.forEach(function (t) {
-          var entries = (t.roster && t.roster.entries) || [];
-          entries.forEach(function (en) {
-            var nm = en.playerPoolEntry && en.playerPoolEntry.player && en.playerPoolEntry.player.fullName;
-            if (nm) owned[normName(nm)] = String(t.id) === String(teamId) ? "MINE" : "OTHER";
+          var whose = String(t.id) === String(teamId) ? "MINE" : "OTHER";
+          ((t.roster && t.roster.entries) || []).forEach(function (en) {
+            var pl = (en.playerPoolEntry && en.playerPoolEntry.player) || {};
+            var eid = en.playerId !== undefined ? en.playerId : pl.id;
+            var rec = ix && eid !== undefined ? ix.byEspn[String(eid)] : null;
+            if (rec) ownedById[rec.key] = whose;
+            else if (pl.fullName) owned[normName(pl.fullName)] = whose;
           });
         });
         state.radar.players.forEach(function (p) {
-          p.loc = owned[normName(p.name)] || "FA";
+          p.loc = ownedById[p.id] || owned[normName(p.name)] || "FA";
         });
         if (state.espnScoring) {
           state.scoring = JSON.parse(JSON.stringify(state.espnScoring));
@@ -3184,7 +3359,8 @@
         state.isLive = true;
         state.connLabel = state.leagueName;
         applyPlatformRosterMeta("espn");
-        persistLeagueState({ sleeperLeagueId: null });
+        persistLeagueState({ sleeperLeagueId: null, locById: ownedById });
+        saveDynasty(function () { return DYN.fromEspn(state.espnData, teamId, state.activeLeagueUid, ix); });
         closeConnectModal();
         renderAll();
         showToast("ESPN League Synced & Saved: " + state.leagueName, "success");
@@ -3446,6 +3622,14 @@
         }
 
         if (action === "switch-tab") { state.activeTab = tab; renderAll(); refreshMyWeek(); }
+        else if (action === "dynasty-sync") {
+          var dl = getActiveLeagueObj();
+          state.dynastyForce = true;
+          if (dl && dl.sleeperLeagueId) syncSleeperLeague(dl.sleeperLeagueId);
+        }
+        else if (action === "dynasty-import") { openDynastyImport("", null); }
+        else if (action === "dynasty-import-go") { runDynastyImport(); }
+        else if (action === "dynasty-template") { downloadDynastyTemplate(id); }
         else if (action === "close-news") { closeNews(); }
         else if (action === "news-tour") { closeNews(); renderTour(0); }
         else if (action === "news-espn") { closeNews(); openConnectModal("espn"); }
@@ -3540,6 +3724,8 @@
             localStorage.removeItem(KEY_LOCS);
             localStorage.removeItem(KEY_DRAFTS);
           } catch (e) {}
+          state.dynasty = null;
+          if (DYN) window.DynastyStore.clear().catch(function () {});
           state.draftOwner = null;
           state.savedLeagues = [];
           state.activeLeagueUid = null;

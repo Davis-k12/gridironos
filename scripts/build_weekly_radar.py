@@ -422,6 +422,11 @@ def build_sleeper_min_cache() -> List[Dict[str, Any]]:
                 "dc": dco,
                 "a": p.get("age"),
             }
+            # Sleeper's own links to other sites, when it has them (used by build_player_ids.py)
+            for short, field in (("g", "gsis_id"), ("e", "espn_id")):
+                link = str(p.get(field) or "").strip()
+                if link:
+                    compact[sid][short] = link
             parts = name_parts(full_name)
             if parts:
                 directory.append(
@@ -967,6 +972,13 @@ def main() -> None:
         f"Wrote {out_path} — Screened {payload['total_screened']} active NFL players | "
         f"{payload['smash_count']} SMASH (78+) | {payload['flagged_count']} FLAGGED (68+)."
     )
+
+    try:
+        import build_player_ids
+        build_player_ids.build(season)
+    except Exception as exc:
+        # The last good ID file stays in place
+        print(f"::warning::Player ID files were not updated: {exc}")
 
     if args.lock_snapshot:
         push_locked_predictions_to_supabase(season, target_week, radar_players, args.snapshot_tag)
