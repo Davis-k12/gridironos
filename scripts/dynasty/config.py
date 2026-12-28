@@ -1,0 +1,51 @@
+"""Every number you can tune lives here. Change it, rerun, see the effect."""
+POS = ["QB", "RB", "WR", "TE"]
+
+# The blend. Must add to 1.
+WEIGHTS = {"production": 0.40, "opportunity": 0.30, "capital": 0.15, "age": 0.15}
+
+# Production: how much each of the last three seasons counts (newest first), times games played.
+SEASON_WEIGHTS = [0.60, 0.28, 0.12]
+PRIOR_GAMES = 6          # few games -> lean on what the draft slot implies until about this many
+
+# Opportunity: three usage measures, so no single one can take over.
+OPP_WEIGHTS = {"expected_points": 0.50, "snap_share": 0.30, "team_share": 0.20}
+
+# Draft capital fades as a contract replaces it. Security = years left on the deal.
+DRAFT_FADE = [1.0, 1.0, 1.0, 0.8, 0.6, 0.4]      # by seasons completed; last value repeats
+CONTRACT_BASE, CONTRACT_SECURITY = 0.6, 0.4
+
+# Gradual age curves: (first peak age, last peak age, climb per year, decline per year)
+AGE = {"QB": (27, 31, 0.05, 0.030), "RB": (24, 26, 0.05, 0.070),
+       "WR": (25, 28, 0.05, 0.045), "TE": (27, 31, 0.05, 0.045)}
+AGE_FLOOR = 0.35
+
+# Half of bench spots hold stashes, so waivers are a little better than "last player rostered".
+BENCH_HELD = 0.5
+
+# Durability: share of the production score that depends on games played (0 = ignore missed games)
+DURABILITY = 0.5
+EARNED = 0.8             # rookie deals: how much a proven role stands in for a second contract
+FLEX_MIX = {"FLEX": {"RB": .42, "WR": .48, "TE": .10}, "WRRB": {"RB": .5, "WR": .5},
+            "REC": {"WR": .75, "TE": .25}, "SUPER_FLEX": {"QB": .85, "RB": .05, "WR": .08, "TE": .02}}
+
+# Trades
+PICK_DISCOUNT = 0.88      # per year you have to wait
+TRADE_MIX = {"value": 0.5, "lineup": 0.5}
+FAIR_GAP = 0.10
+
+# Grade bands: (grade, label)
+BANDS = [(95, "Cornerstone Elite"), (85, "Weekly Starter"), (75, "Solid Flex/Upside"),
+         (65, "Bench Stash"), (0, "Waiver Clog")]
+
+PPR = {"pass_yd": .04, "pass_td": 4, "int": -2, "pass_2pt": 2, "rush_yd": .1, "rush_td": 6, "rush_2pt": 2,
+       "rec": 1, "rec_yd": .1, "rec_td": 6, "rec_2pt": 2, "fum_lost": -2}
+LEAGUE = {"teams": 12, "starters": {"QB": 1, "RB": 2, "WR": 2, "TE": 1, "FLEX": 2}, "bench": 14, "scoring": PPR}
+ROOKIE_SPREAD = 1.9       # rookies are less certain than veterans, which gives late picks real upside
+
+
+def export():
+    """The same settings, handed to the app so both sides always agree."""
+    names = ["WEIGHTS", "SEASON_WEIGHTS", "PRIOR_GAMES", "DURABILITY", "EARNED", "OPP_WEIGHTS", "DRAFT_FADE", "CONTRACT_BASE",
+             "CONTRACT_SECURITY", "AGE", "AGE_FLOOR", "BENCH_HELD", "FLEX_MIX", "PICK_DISCOUNT", "TRADE_MIX", "FAIR_GAP", "BANDS", "ROOKIE_SPREAD"]
+    return {n: globals()[n] for n in names}

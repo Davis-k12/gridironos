@@ -979,6 +979,11 @@ def main() -> None:
     except Exception as exc:
         # The last good ID file stays in place
         print(f"::warning::Player ID files were not updated: {exc}")
+    try:
+        import build_dynasty_values
+        build_dynasty_values.build(season)
+    except Exception as exc:
+        print(f"::warning::Dynasty values were not updated: {exc}")
 
     if args.lock_snapshot:
         push_locked_predictions_to_supabase(season, target_week, radar_players, args.snapshot_tag)

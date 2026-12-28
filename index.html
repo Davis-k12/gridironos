@@ -621,6 +621,7 @@
   <script src="./js/dynasty-store.js"></script>
   <script src="./js/dynasty-sync.js"></script>
   <script src="./js/dynasty-import.js"></script>
+  <script src="./js/dynasty-value.js"></script>
   <script>
     (function () {
       "use strict";
@@ -3127,9 +3128,105 @@
         var lg = uid ? await window.DynastyStore.get(uid).catch(function () { return null; }) : null;
         if (uid !== state.activeLeagueUid) return;
         state.dynasty = { uid: uid, league: lg, note: note || "", fresh: !!fresh };
+        if (lg && !valueEngine && !valueFailed) loadValues().then(function () {
+          var box = document.getElementById("dynasty-data");
+          if (box && state.dynasty && state.dynasty.uid === uid) box.innerHTML = dynastyCard();
+        });
         var el = document.getElementById("dynasty-data");
         if (el) el.innerHTML = dynastyCard();
       }
+
+      /* ---- Dynasty Grade and 3-Year VORP ---- */
+      var valueEngine = null, valueFailed = false, valueCache = null;
+      function loadValues() {
+        if (!window.DynastyValue) { valueFailed = true; return Promise.resolve(); }
+        return getJson("./data/dynasty_values.json").then(function (j) { valueEngine = window.DynastyValue.open(j); valueFailed = false; })
+          .catch(function () { valueFailed = true; });
+      }
+      // This league's real size, lineup and scoring, in the shape the value engine reads
+      function valueSettings(lg) {
+        var f = getDraftFormat("dynasty"), s = { QB: f.slots.QB, RB: f.slots.RB, WR: f.slots.WR, TE: f.slots.TE, FLEX: 0, WRRB: 0, REC: 0, SUPER_FLEX: f.slots.SFLEX };
+        for (var i = 0; i < f.slots.FLEX; i++) {
+          var x = ((f.flexPos || [])[i] || []).join();
+          s[x === "RB,WR" ? "WRRB" : x === "WR,TE" ? "REC" : "FLEX"]++;
+        }
+        var starts = Object.keys(s).reduce(function (n, k) { return n + s[k]; }, 0);
+        // A file or a half-loaded league can hold a few players only, so never go below a normal bench
+        var bench = Math.round(lg.players.length / lg.teams.length) - starts;
+        return { teams: Math.max(4, lg.teams.length), starters: s, bench: bench >= 3 ? Math.min(30, bench) : 7, scoring: state.scoring };
+      }
+      function leagueValues() {
+        var lg = state.dynasty && state.dynasty.league;
+        if (!valueEngine || !lg) return null;
+        var set = valueSettings(lg), key = lg.uid + JSON.stringify(set);
+        if (!valueCache || valueCache.key !== key) valueCache = { key: key, V: valueEngine.valueLeague(set) };
+        return valueCache.V;
+      }
+      function gradeColor(g) { return g >= 95 ? "#34d399" : g >= 85 ? "#22d3ee" : g >= 75 ? "#a78bfa" : g >= 65 ? "#fbbf24" : "#94a3b8"; }
+      function pickId(k) { return k.season + "|" + k.round + "|" + k.from; }
+      function gradedRow(p, V) {
+        var r = V && V.byKey[p.key], head = esc(p.name) + (p.pos ? ' <span style="color:#94a3b8;">' + esc(p.pos) + "</span>" : "");
+        if (!r) return '<div class="row-between" style="font-size:12px;padding:4px 0;"><span>' + head + "</span>" + (V ? '<span class="kpi-sub">No grade</span>' : "") + "</div>";
+        var w = valueEngine.weights, c = r.parts, rep = V.scale[r.pos].replacement;
+        var names = { production: "Points per game", opportunity: "Usage", capital: "Draft slot and contract", age: "Age" };
+        return '<details class="dyn-row"><summary style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:4px 0;cursor:pointer;"><span>' + head
+          + '</span><span class="mono" style="white-space:nowrap;"><strong style="color:' + gradeColor(r.grade) + ';">' + Math.floor(r.grade) + '</strong> <span style="display:inline-block;min-width:52px;text-align:right;">+' + Math.round(r.vorp3) + "</span></span></summary>"
+          + '<div class="kpi-box" style="font-size:11.5px;line-height:1.6;margin-bottom:6px;"><strong style="color:' + gradeColor(r.grade) + ';">' + esc(r.label) + "</strong>, age " + (Math.floor(r.age * 10) / 10).toFixed(1) + "<br>"
+          + Object.keys(w).map(function (k) { return names[k] + ": " + Math.round(c[k]) + " x " + Math.round(w[k] * 100) + "%"; }).join("<br>")
+          + "<br>Blend: <strong>" + r.composite.toFixed(1) + "</strong><br>"
+          + r.years.map(function (y, i) { return (valueEngine.season + 1 + i) + ": about " + y.ppg.toFixed(1) + " a game, +" + Math.round(y.vorp) + " over waivers"; }).join("<br>")
+          + '<br><span style="color:#94a3b8;">A waiver ' + r.pos + " here is worth about " + rep.toFixed(1) + " a game.</span></div></details>";
+      }
+      function valueLine(V) {
+        if (!V) return valueFailed ? '<div class="kpi-sub">Player grades did not load. Your rosters are still right.</div>' : '<div class="kpi-sub">Working out player grades...</div>';
+        var l = V.league, s = l.starters, flex = s.FLEX + s.WRRB + s.REC, sc = l.scoring;
+        return '<div class="kpi-sub">First number is the Dynasty Grade. Second is 3-year points over a waiver player. Tap a player for the math.<br>Graded for ' + l.teams + " teams, " + s.QB + " QB, " + s.RB + " RB, " + s.WR + " WR, " + s.TE + " TE, " + flex + " flex"
+          + (s.SUPER_FLEX ? ", " + s.SUPER_FLEX + " superflex" : "") + ", " + (Number(sc.rec) || 0) + " per catch" + (Number(sc.te_rec_bonus) ? ", +" + sc.te_rec_bonus + " for TEs" : "") + (state.leagueFormat ? "" : " (standard dynasty lineup, because this league has no lineup settings)") + ".</div>";
+      }
+
+      function sideItems(team) {
+        var lg = state.dynasty.league, V = leagueValues(), names = {};
+        lg.teams.forEach(function (t) { names[t.id] = t.name; });
+        var pl = lg.players.filter(function (p) { return p.team === team && V.byKey[p.key]; }).map(function (p) { return { id: "p|" + p.key, html: esc(p.name) + ' <span style="color:#94a3b8;">' + p.pos + "</span>", v: V.byKey[p.key].vorp3, g: V.byKey[p.key].grade, row: V.byKey[p.key] }; });
+        var pk = (lg.picks || []).filter(function (k) { return k.owner === team; }).map(function (k) { return { id: "k|" + pickId(k), html: pickName(k, names), v: valueEngine.pickValue(V, k.season, k.round) }; });
+        return pl.sort(function (a, b) { return b.v - a.v; }).concat(pk);
+      }
+      function openTrade() {
+        var lg = state.dynasty && state.dynasty.league, V = leagueValues();
+        var mine = lg && lg.teams.find(function (t) { return t.mine; }), others = lg ? lg.teams.filter(function (t) { return !t.mine; }) : [];
+        if (!V || !mine || !others.length) return showToast("Sync your league first, then try again.");
+        if (!state.dynTrade || state.dynTrade.uid !== lg.uid || !others.some(function (t) { return t.id === state.dynTrade.other; })) state.dynTrade = { uid: lg.uid, other: others[0].id, on: {} };
+        var T = state.dynTrade, a = sideItems(mine.id), b = sideItems(T.other), box = document.getElementById("dyn-trade-box"), top = box ? box.scrollTop : 0;
+        var tops = [].map.call(document.querySelectorAll(".dyn-list"), function (x) { return x.scrollTop; });
+        function chosen(l) { return l.filter(function (x) { return T.on[x.id]; }); }
+        function rows(l) { return l.map(function (x) { return x.row; }).filter(Boolean); }
+        function picks(l) { return l.reduce(function (n, x) { return n + (x.row ? 0 : x.v); }, 0); }
+        function list(l, title) {
+          return '<div><div class="kpi-label">' + title + '</div><div class="dyn-list" style="max-height:200px;overflow:auto;border:1px solid rgba(148,163,184,0.2);border-radius:8px;">' + l.map(function (x) {
+            var on = !!T.on[x.id];
+            return '<button type="button" data-action="trade-pick" data-id="' + esc(x.id) + '" aria-pressed="' + on + '" style="display:flex;width:100%;justify-content:space-between;gap:8px;padding:9px 10px;font-size:12px;text-align:left;border:0;border-bottom:1px solid rgba(148,163,184,0.12);cursor:pointer;color:#e2e8f0;background:' + (on ? "rgba(34,211,238,0.18)" : "transparent") + ';"><span>' + (on ? "✓ " : "") + x.html + '</span><span class="mono" style="white-space:nowrap;">' + (x.g ? '<strong style="color:' + gradeColor(x.g) + ';">' + Math.floor(x.g) + "</strong> " : "") + "+" + Math.round(x.v) + "</span></button>";
+          }).join("") + "</div></div>";
+        }
+        var ga = chosen(a), gb = chosen(b), res = '<div class="kpi-sub">Pick at least one item from each side.</div>';
+        if (ga.length && gb.length) {
+          var x = valueEngine.trade(V, rows(ga), rows(gb), rows(a), rows(b), picks(ga), picks(gb));
+          var sign = function (n) { return (n >= 0.5 ? "+" : "") + Math.round(n); };
+          var title = x.verdict === "Fair" ? "Fair trade" : x.verdict === "Favors A" ? "Favors you" : "Favors them", color = x.verdict === "Fair" ? "#22d3ee" : x.verdict === "Favors A" ? "#34d399" : "#fb7185";
+          res = '<div class="kpi-box" id="dyn-trade-result" style="font-size:12px;line-height:1.7;"><strong style="font-size:15px;color:' + color + ';">' + title + "</strong> (" + Math.round(x.gap * 100) + "% apart; 10% or less is fair)<br>"
+            + "You send +" + Math.round(x.a_sends) + ", you get +" + Math.round(x.b_sends) + "<br>"
+            + (x.a_spot_penalty ? "Your cost to open roster spots: -" + Math.round(x.a_spot_penalty) + "<br>" : "") + (x.b_spot_penalty ? "Their cost to open roster spots: -" + Math.round(x.b_spot_penalty) + "<br>" : "")
+            + "Your starting lineup, next 3 years: " + sign(x.a_lineup) + "<br>Their starting lineup: " + sign(x.b_lineup)
+            + '<br><span style="color:#94a3b8;">Half the verdict is total value, half is starting lineups. Picks count as value only.</span></div>';
+        }
+        document.getElementById("csv-mount").innerHTML = '<div class="backdrop"><div class="modal-box" id="dyn-trade-box" style="max-width:560px;"><div class="card-header"><strong>Trade checker</strong><button type="button" class="btn btn-xs" data-action="close-csv" aria-label="Close">✕</button></div>'
+          + '<div class="modal-body stack" style="color:#cbd5e1;">' + res
+          + '<div><label class="label" for="inp-trade-team">Trade with</label><select id="inp-trade-team" class="input">' + others.map(function (t) { return '<option value="' + esc(t.id) + '"' + (t.id === T.other ? " selected" : "") + ">" + esc(t.name) + "</option>"; }).join("") + "</select></div>"
+          + list(a, "You send") + list(b, "You get") + '<button type="button" class="btn btn-xs" data-action="trade-clear">Clear</button></div></div></div>';
+        var nb = document.getElementById("dyn-trade-box"); if (nb) nb.scrollTop = top;
+        document.querySelectorAll(".dyn-list").forEach(function (x, i) { x.scrollTop = tops[i] || 0; });
+        document.getElementById("inp-trade-team").onchange = function () { state.dynTrade.other = this.value; state.dynTrade.on = {}; openTrade(); };
+      }
+
       function pickName(k, names) { return k.season + " Rd " + k.round + (k.traded ? " (from " + esc(names[k.from] || "?") + ")" : ""); }
       function dynastyCard() {
         var d = state.dynasty, saved = getActiveLeagueObj();
@@ -3150,16 +3247,17 @@
         var review = lg.players.filter(function (p) { return p.how === "review"; });
         var count = lg.players.length;
         function box(label, val) { return '<div class="kpi-box" style="padding:8px;"><div class="kpi-label">' + label + '</div><div class="mono" style="font-size:15px;font-weight:800;">' + val + "</div></div>"; }
-        var myHtml = "";
+        var myHtml = "", V = leagueValues(), pv = function (k) { var v = V ? valueEngine.pickValue(V, k.season, k.round) : 0; return V ? ' <span class="mono" style="color:#94a3b8;">+' + Math.round(v) + "</span>" : ""; };
         if (mine) {
           var my = lg.players.filter(function (p) { return p.team === mine.id; });
-          myHtml = '<div style="font-weight:800;font-size:13px;">' + esc(mine.name) + "</div>"
+          my.sort(function (a, b) { return ((V && V.byKey[b.key] || {}).vorp3 || 0) - ((V && V.byKey[a.key] || {}).vorp3 || 0); });
+          myHtml = '<div style="font-weight:800;font-size:13px;">' + esc(mine.name) + "</div>" + valueLine(V)
             + [["starter", "Starters"], ["bench", "Bench"], ["taxi", "Taxi"], ["ir", "IR"]].map(function (s) {
               var l = my.filter(function (p) { return p.status === s[0]; });
-              return l.length ? '<div style="font-size:12px;line-height:1.5;"><span class="kpi-label">' + s[1] + " (" + l.length + ")</span><br>" + l.map(function (p) { return esc(p.name) + (p.pos ? " (" + esc(p.pos) + ")" : ""); }).join(", ") + "</div>" : "";
+              return l.length ? '<div><span class="kpi-label">' + s[1] + " (" + l.length + ")</span>" + l.map(function (p) { return gradedRow(p, V); }).join("") + "</div>" : "";
             }).join("")
             + '<div style="font-size:12px;line-height:1.5;"><span class="kpi-label">Future picks</span><br>' + (lg.picks
-              ? (lg.picks.filter(function (k) { return k.owner === mine.id; }).map(function (k) { return pickName(k, names); }).join(", ") || "None")
+              ? (lg.picks.filter(function (k) { return k.owner === mine.id; }).map(function (k) { return pickName(k, names) + pv(k); }).join(", ") || "None")
                 + (lg.picks.some(function (k) { return k.from === mine.id && k.owner !== mine.id; }) ? '<br><span style="color:#94a3b8;">Traded away: ' + lg.picks.filter(function (k) { return k.from === mine.id && k.owner !== mine.id; }).map(function (k) { return k.season + " Rd " + k.round + " (to " + esc(names[k.owner]) + ")"; }).join(", ") + "</span>" : "")
               : "Not loaded. " + (lg.platform === "espn" ? "ESPN does not share future picks, so import them from a file." : "Import them from a file.")) + "</div>";
         } else myHtml = '<div style="font-size:12px;color:#94a3b8;">Your team was not found in this league.</div>';
@@ -3171,7 +3269,7 @@
           + (review.length ? '<div class="kpi-box" style="font-size:12px;"><strong style="color:#fcd34d;">Needs a look (' + review.length + ")</strong><br>These players could not be tied to one NFL record: " + review.slice(0, 12).map(function (p) { return esc(p.name); }).join(", ") + (review.length > 12 ? " and more" : "") + ".</div>" : "")
           + (lg.problems && lg.problems.length ? '<div class="kpi-sub">' + lg.problems.length + " rostered player" + (lg.problems.length === 1 ? "" : "s") + " left out: kickers, or someone not in the player list yet.</div>" : "")
           + (window.DynastyStore.isTemporary() ? '<div class="kpi-sub">This browser is blocking storage, so this will be gone when you close it.</div>' : "")
-          + '<div class="row">' + buttons + '</div><div class="kpi-sub">Saved on this device only.</div>';
+          + '<div class="row">' + (V && mine && lg.teams.length > 1 ? '<button type="button" class="btn btn-xs btn-cyan" data-action="open-trade">Check a trade</button>' : "") + buttons + '</div><div class="kpi-sub">Saved on this device only.</div>';
       }
 
       function openDynastyImport(errorHtml, keep) {
@@ -3627,6 +3725,9 @@
           state.dynastyForce = true;
           if (dl && dl.sleeperLeagueId) syncSleeperLeague(dl.sleeperLeagueId);
         }
+        else if (action === "open-trade") { openTrade(); }
+        else if (action === "trade-pick") { state.dynTrade.on[id] = !state.dynTrade.on[id]; openTrade(); }
+        else if (action === "trade-clear") { state.dynTrade.on = {}; openTrade(); }
         else if (action === "dynasty-import") { openDynastyImport("", null); }
         else if (action === "dynasty-import-go") { runDynastyImport(); }
         else if (action === "dynasty-template") { downloadDynastyTemplate(id); }
