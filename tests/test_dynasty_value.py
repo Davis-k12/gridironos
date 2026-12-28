@@ -32,6 +32,11 @@ one, _ = E.value_all(P, LG[0], now, D["fit"]); sf, _ = E.value_all(P, {**LG[0], 
 tep, _ = E.value_all(P, {**LG[0], "scoring": {**C.PPR, "te_rec_bonus": .5}}, now, D["fit"])
 tot = lambda rows, p: sum(sorted((r["vorp3"] for r in rows if r["pos"] == p), reverse=True)[:12])
 assert tot(sf, "QB") > 1.2 * tot(one, "QB") and tot(tep, "TE") > 1.05 * tot(one, "TE")
+n1, n2 = E.demand(LG[0]), E.demand(LG[1])
+assert n1["QB"]["waiver"] == n1["QB"]["roster"] and n2["QB"]["waiver"] > n2["QB"]["roster"] and n2["RB"]["waiver"] == n2["RB"]["roster"]  # superflex QBs only
+hurt = {**next(q for q in P if q["name"] == "Jayden Daniels"), "age": 25.0}; sc0 = E.scale(P, LG[0], [now, now - 1, now - 2])
+prod = lambda **k: E.components({**hurt, **k}, sc0, LG[0], now, D["fit"])["production"]
+assert prod() > prod(age=26.0) + 1 and prod() > prod(pick=33) + 1                       # young first-rounders only
 assert all(0 <= r["grade"] <= 99 and r["vorp3"] >= 0 for r in one)
 s = {"key": "s", "pos": "WR", "vorp3": 300, "years": [{"vorp": 100}] * 3}; b = [{"key": str(i), "pos": "WR", "vorp3": 100, "years": [{"vorp": 100 / 3}] * 3} for i in range(3)]
 t = T.evaluate([s], b, C.LEAGUE, 25); assert t["a_spot_penalty"] == 50 and t["verdict"] == "Fair" and t["edge_a"] < 0

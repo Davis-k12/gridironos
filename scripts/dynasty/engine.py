@@ -37,7 +37,12 @@ def demand(lg):
             st[p] += lg["starters"].get(slot, 0) * s
     t, total = lg["teams"], sum(st.values())
     # bench spots are split the way the lineup is (superflex leagues stash more QBs, and so on)
-    return {p: {"start": t * st[p], "roster": t * st[p] * (1 + lg["bench"] * C.BENCH_HELD / total)} for p in C.POS}
+    out = {p: {"start": t * st[p], "roster": t * st[p] * (1 + lg["bench"] * C.BENCH_HELD / total)} for p in C.POS}
+    two_qb = lg["starters"].get("SUPER_FLEX", 0) or lg["starters"].get("QB", 0) > 1
+    for p in C.POS:                                          # waiver = the rank where the replacement player sits
+        held = C.SUPERFLEX_QB_HELD if p == "QB" and two_qb else C.BENCH_HELD
+        out[p]["waiver"] = t * st[p] * (1 + lg["bench"] * held / total)
+    return out
 
 
 def _at(vals, rank):
@@ -60,7 +65,7 @@ def scale(players, lg, seasons):
             x = sorted((points(r["exp"], lg["scoring"], p) / r["g"] for r in rows), reverse=True)
             h = sorted((r["share"] for r in rows), reverse=True)
             top["ppg"].append(sum(v[:3]) / 3); top["xppg"].append(sum(x[:3]) / 3); top["share"].append(sum(h[:3]) / 3)
-            rep.append(_at(v, need[p]["roster"] + 1))
+            rep.append(_at(v, need[p]["waiver"] + 1))
         out[p] = {k: sum(a) / len(a) for k, a in top.items()} | {"replacement": sum(rep) / len(rep)}
     return out
 
@@ -88,7 +93,10 @@ def components(q, sc, lg, now, fit):
         o = C.OPP_WEIGHTS
         opp = (o["expected_points"] * _pct(100 * num["xp"] / den / k["xppg"]) + o["snap_share"] * _pct(100 * num["snap"] / den / .9)
                + o["team_share"] * _pct(100 * num["share"] / den / k["share"]))
-        prod *= 1 - C.DURABILITY * (1 - (dur[0] / dur[1] if dur[1] else 1))
+        lost = C.DURABILITY * (1 - (dur[0] / dur[1] if dur[1] else 1))
+        y = C.YOUNG_QB
+        if p == "QB" and q["age"] < y["under_age"] and q["pick"] and q["pick"] <= y["max_pick"]: lost = min(lost, y["most_lost"])
+        prod *= 1 - lost
     else: prod = opp = 0
     done = max(0, now - q["draft_year"] + 1) if q["draft_year"] else 9
     keep = C.DRAFT_FADE[min(done, len(C.DRAFT_FADE) - 1)]

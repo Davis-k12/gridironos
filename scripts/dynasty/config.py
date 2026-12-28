@@ -25,7 +25,11 @@ BENCH_HELD = 0.5
 
 # Durability: share of the production score that depends on games played (0 = ignore missed games)
 DURABILITY = 0.5
+# Young first-round QBs: the most missed games can take off the production score (0.02 = 2%)
+YOUNG_QB = {"under_age": 26, "max_pick": 32, "most_lost": 0.02}
 EARNED = 0.8             # rookie deals: how much a proven role stands in for a second contract
+# Superflex leagues hold nearly every starting QB, so the QB waiver line sits deeper than at other positions
+SUPERFLEX_QB_HELD = 0.9
 FLEX_MIX = {"FLEX": {"RB": .42, "WR": .48, "TE": .10}, "WRRB": {"RB": .5, "WR": .5},
             "REC": {"WR": .75, "TE": .25}, "SUPER_FLEX": {"QB": .85, "RB": .05, "WR": .08, "TE": .02}}
 
@@ -47,5 +51,5 @@ ROOKIE_SPREAD = 1.9       # rookies are less certain than veterans, which gives 
 def export():
     """The same settings, handed to the app so both sides always agree."""
     names = ["WEIGHTS", "SEASON_WEIGHTS", "PRIOR_GAMES", "DURABILITY", "EARNED", "OPP_WEIGHTS", "DRAFT_FADE", "CONTRACT_BASE",
-             "CONTRACT_SECURITY", "AGE", "AGE_FLOOR", "BENCH_HELD", "FLEX_MIX", "PICK_DISCOUNT", "TRADE_MIX", "FAIR_GAP", "BANDS", "ROOKIE_SPREAD"]
+             "CONTRACT_SECURITY", "AGE", "AGE_FLOOR", "BENCH_HELD", "SUPERFLEX_QB_HELD", "YOUNG_QB", "FLEX_MIX", "PICK_DISCOUNT", "TRADE_MIX", "FAIR_GAP", "BANDS", "ROOKIE_SPREAD"]
     return {n: globals()[n] for n in names}

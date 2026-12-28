@@ -47,6 +47,8 @@
       Object.keys(C.FLEX_MIX).forEach(function (s) { Object.keys(C.FLEX_MIX[s]).forEach(function (p) { st[p] += (lg.starters[s] || 0) * C.FLEX_MIX[s][p]; }); });
       var total = sum(POS.map(function (p) { return st[p]; }));
       POS.forEach(function (p) { out[p] = { start: lg.teams * st[p], roster: lg.teams * st[p] * (1 + lg.bench * C.BENCH_HELD / total) }; });
+      var twoQb = lg.starters.SUPER_FLEX > 0 || lg.starters.QB > 1;
+      POS.forEach(function (p) { out[p].waiver = lg.teams * st[p] * (1 + lg.bench * (p === "QB" && twoQb ? C.SUPERFLEX_QB_HELD : C.BENCH_HELD) / total); });
       return out;
     }
     function scale(lg) {
@@ -60,7 +62,7 @@
           var x = desc(rows.map(function (r) { return points(r.exp, lg.scoring, p) / r.g; }));
           var h = desc(rows.map(function (r) { return r.share; }));
           a.ppg.push(sum(v.slice(0, 3)) / 3); a.xppg.push(sum(x.slice(0, 3)) / 3); a.share.push(sum(h.slice(0, 3)) / 3);
-          a.replacement.push(at(v, need[p].roster + 1));
+          a.replacement.push(at(v, need[p].waiver + 1));
         });
         out[p] = {};
         Object.keys(a).forEach(function (k) { out[p][k] = sum(a[k]) / a[k].length; });
@@ -81,7 +83,9 @@
       });
       var trust = games / (games + C.PRIOR_GAMES), o = C.OPP_WEIGHTS;
       if (den) {
-        prod = pct(100 * n.ppg / den / k.ppg) * (1 - C.DURABILITY * (1 - (dur[1] ? dur[0] / dur[1] : 1)));
+        var lost = C.DURABILITY * (1 - (dur[1] ? dur[0] / dur[1] : 1)), yq = C.YOUNG_QB;
+        if (p === "QB" && q.age < yq.under_age && q.pick && q.pick <= yq.max_pick) lost = Math.min(lost, yq.most_lost);
+        prod = pct(100 * n.ppg / den / k.ppg) * (1 - lost);
         opp = o.expected_points * pct(100 * n.xp / den / k.xppg) + o.snap_share * pct(100 * n.snap / den / 0.9) + o.team_share * pct(100 * n.share / den / k.share);
       }
       var done = q.draftYear ? Math.max(0, NOW - q.draftYear + 1) : 9;
