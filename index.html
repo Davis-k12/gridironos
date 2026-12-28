@@ -3128,16 +3128,23 @@
         var lg = uid ? await window.DynastyStore.get(uid).catch(function () { return null; }) : null;
         if (uid !== state.activeLeagueUid) return;
         state.dynasty = { uid: uid, league: lg, note: note || "", fresh: !!fresh };
-        if (lg && !valueEngine && !valueFailed) loadValues().then(function () {
-          var box = document.getElementById("dynasty-data");
-          if (box && state.dynasty && state.dynasty.uid === uid) box.innerHTML = dynastyCard();
-        });
         var el = document.getElementById("dynasty-data");
         if (el) el.innerHTML = dynastyCard();
       }
 
       /* ---- Dynasty Grade and 3-Year VORP ---- */
       var valueEngine = null, valueFailed = false, valueCache = null;
+      var valueLoading = false;
+      // Whoever draws the card first starts the download, then the card redraws once
+      function wantValues() {
+        if (valueEngine || valueFailed || valueLoading) return;
+        valueLoading = true;
+        loadValues().then(function () {
+          valueLoading = false;
+          var box = document.getElementById("dynasty-data");
+          if (box) box.innerHTML = dynastyCard();
+        });
+      }
       function loadValues() {
         if (!window.DynastyValue) { valueFailed = true; return Promise.resolve(); }
         return getJson("./data/dynasty_values.json").then(function (j) { valueEngine = window.DynastyValue.open(j); valueFailed = false; })
@@ -3182,6 +3189,61 @@
         var l = V.league, s = l.starters, flex = s.FLEX + s.WRRB + s.REC, sc = l.scoring;
         return '<div class="kpi-sub">First number is the Dynasty Grade. Second is 3-year points over a waiver player. Tap a player for the math.<br>Graded for ' + l.teams + " teams, " + s.QB + " QB, " + s.RB + " RB, " + s.WR + " WR, " + s.TE + " TE, " + flex + " flex"
           + (s.SUPER_FLEX ? ", " + s.SUPER_FLEX + " superflex" : "") + ", " + (Number(sc.rec) || 0) + " per catch" + (Number(sc.te_rec_bonus) ? ", +" + sc.te_rec_bonus + " for TEs" : "") + (state.leagueFormat ? "" : " (standard dynasty lineup, because this league has no lineup settings)") + ".</div>";
+      }
+
+      /* ---- Team diagnosis and trade ideas ---- */
+      var diagCache = null;
+      function teamDiagnosis(V, lg) {
+        if (!V || !lg.teams.some(function (t) { return t.mine; }) || lg.teams.length < 4) return null;
+        if (!diagCache || diagCache.V !== V || diagCache.at !== lg.syncedAt || diagCache.lg !== lg) {
+          try { var D = valueEngine.diagnose(V, lg); diagCache = { V: V, lg: lg, at: lg.syncedAt, D: D, ideas: valueEngine.findTrades(D) }; }
+          catch (e) { diagCache = { V: V, lg: lg, at: lg.syncedAt, D: null, ideas: [] }; }
+        }
+        return diagCache.D ? diagCache : null;
+      }
+      function signed(n, digits) { var v = Number(n.toFixed(digits || 0)); return (v > 0 ? "+" : "") + (v === 0 ? 0 : v); }
+      function nth(n) { var s = n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th"; return n + s; }
+      function diagnosisCard(V, lg) {
+        var X = teamDiagnosis(V, lg);
+        if (!X) return "";
+        var D = X.D, me = D.teams.find(function (t) { return t.mine; }), n = D.teams.length;
+        if (!me.roster.length) return "";
+        var color = { "Title Favorite": "#34d399", "Playoff Contender": "#22d3ee", "Middle-of-the-Pack": "#fbbf24", Rebuild: "#fb7185" }[me.class];
+        var top = Math.ceil(n / 3), low = n - top;
+        var plan = me.class === "Title Favorite" ? (me.futureRank <= top ? "Strong now and later. Only move for a clear upgrade." : "Built to win now. Trade later value for points this season.")
+          : me.futureRank <= top && me.nowRank > top ? "The future is stronger than the present. Hold young talent and sell older players to teams chasing a title."
+          : me.nowRank > low && me.futureRank > low ? "Behind now and later. Sell older starters for youth and picks."
+          : me.timeline === "Win-now" ? "Close enough to go for it. Fix the weakest spot." : "In between. Pick a direction before trading.";
+        var names = {}, rowsByKey = V.byKey; D.teams.forEach(function (t) { names[t.id] = t; });
+        function bar(p) {
+          if (!D.core[p]) return "";
+          var d = me.diff[p], g = me.grades[p], avg = g - d, tone = d >= 3 ? "#34d399" : d <= -3 ? "#fb7185" : "#94a3b8";
+          var word = me.weak.indexOf(p) !== -1 ? "Weak spot" : d >= 3 ? "Strength" : me.strong.indexOf(p) !== -1 ? "Extra depth" : "Average";
+          function pct(x) { return Math.max(0, Math.min(100, (x - 40) / 60 * 100)); }
+          return '<div style="font-size:12px;"><div class="row-between"><span><strong>' + p + '</strong> <span style="color:' + (word === "Extra depth" ? "#a78bfa" : tone) + ';">' + word + '</span></span><span class="mono"><strong>' + Math.round(g) + '</strong> <span style="color:#94a3b8;">avg ' + Math.round(avg) + '</span> <span style="color:' + tone + ';">' + signed(d) + "</span></span></div>"
+            + '<div style="position:relative;height:7px;border-radius:4px;background:rgba(148,163,184,0.18);margin-top:3px;"><div style="height:7px;border-radius:4px;width:' + pct(g) + "%;background:" + tone + ';"></div><div style="position:absolute;top:-2px;height:11px;width:2px;background:#e2e8f0;left:' + pct(avg) + '%;"></div></div></div>';
+        }
+        function kpi(label, val, rank) { return '<div class="kpi-box" style="padding:8px;"><div class="kpi-label">' + label + '</div><div class="mono" style="font-size:17px;font-weight:800;">' + val + '</div><div class="kpi-sub">' + nth(rank) + " of " + n + "</div></div>"; }
+        function who(l) { return l.map(function (k) { var x = rowsByKey[k]; return esc(x.name) + ' <span style="color:#94a3b8;">' + x.pos + " " + Math.floor(x.grade) + "</span>"; }).join(" + "); }
+        var ideas = X.ideas.map(function (j, i) {
+          var o = names[j.team], w = Math.round(j.my_now * 10) / 10, th = Math.round(j.their_now * 10) / 10;
+          var sell = Object.keys(D.core).filter(function (p) { return o.diff[p] < 0 && j.give.some(function (k) { return rowsByKey[k].pos === p; }); });
+          var fix = Object.keys(D.core).filter(function (p) { return me.diff[p] < 0 && j.get.some(function (k) { return rowsByKey[k].pos === p; }); });
+          return '<div class="kpi-box dyn-idea" style="font-size:12px;line-height:1.6;"><div class="row-between"><strong>' + (i + 1) + ". " + esc(o.name) + '</strong><span class="kpi-sub">' + esc(o.timeline) + (j.opposite === 2 ? ", opposite of you" : j.opposite ? "" : ", same as you") + "</span></div>"
+            + "<div>You send: " + who(j.give) + "</div><div>You get: " + who(j.get) + "</div>"
+            + '<div style="color:#94a3b8;">You get better at ' + fix.join(" and ") + ". They get better at " + sell.join(" and ") + ".<br>"
+            + "Points a week now: you " + signed(w, 1) + ", them " + signed(th, 1) + "<br>3-year value sent +" + Math.round(j.a_sends) + ", received +" + Math.round(j.b_sends) + "</div>"
+            + '<button type="button" class="btn btn-xs" data-action="open-idea" data-id="' + i + '">Open in trade checker</button></div>';
+        }).join("");
+        var type = (state.leagueFormat || {}).type, one = type === "redraft" || type === "chop";
+        return '<div class="stack" id="dyn-diagnosis" style="gap:10px;"><div class="row-between"><span style="font-weight:800;font-size:13px;">Team Diagnosis</span><strong style="color:' + color + ';font-size:14px;">' + esc(me.class) + "</strong></div>"
+          + '<div style="font-size:12px;color:#cbd5e1;">' + esc(plan) + (one ? " This league does not carry players over, so go by the lineup number." : "") + "</div>"
+          + '<div class="form-grid" style="grid-template-columns:1fr 1fr;">' + kpi("Best lineup, points a week", me.now.toFixed(1), me.nowRank) + kpi("3-year roster value", "+" + Math.round(me.vorp3), me.futureRank) + "</div>"
+          + '<div class="kpi-sub">League average: ' + D.leagueNow.toFixed(1) + " a week, +" + Math.round(D.leagueVorp3) + ". Players on IR count as 0 this season.</div>"
+          + '<div class="kpi-label">Average grade of the players you lean on</div>' + ["QB", "RB", "WR", "TE"].map(bar).join("")
+          + '<div class="kpi-sub">The white line is the league average.</div>'
+          + '<div class="kpi-label">Trade ideas</div>' + (ideas || '<div class="kpi-sub">No trade in this league helps both sides at a fair price right now.</div>')
+          + (ideas ? '<div class="kpi-sub">' + (X.ideas.length < 3 ? "Only " + X.ideas.length + " passed every check. " : "") + "These are starting points. Other managers may value players differently.</div>" : "") + "</div>";
       }
 
       function sideItems(team) {
@@ -3242,6 +3304,7 @@
             : saved && saved.platform === "espn" ? "Sync this ESPN league again to load its rosters here."
             : "Connect a dynasty or keeper league, or import a file, to see rosters, taxi squads and future picks here.") + '</div><div class="row">' + buttons + "</div>";
         }
+        wantValues();
         var names = {}, mine = lg.teams.find(function (t) { return t.mine; });
         lg.teams.forEach(function (t) { names[t.id] = t.name; });
         var review = lg.players.filter(function (p) { return p.how === "review"; });
@@ -3264,6 +3327,7 @@
         return warn
           + '<div class="row-between"><strong style="color:#fff;">' + esc(lg.name) + '</strong><span class="kpi-sub">Synced ' + new Date(lg.syncedAt).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) + "</span></div>"
           + '<div class="three-col">' + box("Teams", lg.teams.length) + box("Players", count) + box("Matched", Math.floor(100 * (count - review.length) / count) + "%") + "</div>"
+          + diagnosisCard(V, lg)
           + myHtml
           + (lg.pickNote ? '<div class="kpi-sub">' + esc(lg.pickNote) + "</div>" : "")
           + (review.length ? '<div class="kpi-box" style="font-size:12px;"><strong style="color:#fcd34d;">Needs a look (' + review.length + ")</strong><br>These players could not be tied to one NFL record: " + review.slice(0, 12).map(function (p) { return esc(p.name); }).join(", ") + (review.length > 12 ? " and more" : "") + ".</div>" : "")
@@ -3726,6 +3790,14 @@
           if (dl && dl.sleeperLeagueId) syncSleeperLeague(dl.sleeperLeagueId);
         }
         else if (action === "open-trade") { openTrade(); }
+        else if (action === "open-idea") {
+          var idea = diagCache && diagCache.ideas[Number(id)];
+          if (idea) {
+            state.dynTrade = { uid: state.dynasty.league.uid, other: idea.team, on: {} };
+            idea.give.concat(idea.get).forEach(function (k) { state.dynTrade.on["p|" + k] = true; });
+            openTrade();
+          }
+        }
         else if (action === "trade-pick") { state.dynTrade.on[id] = !state.dynTrade.on[id]; openTrade(); }
         else if (action === "trade-clear") { state.dynTrade.on = {}; openTrade(); }
         else if (action === "dynasty-import") { openDynastyImport("", null); }

@@ -3,7 +3,7 @@ import json, subprocess, sys, tempfile
 from pathlib import Path
 R = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(R / "scripts"))
 from build_dynasty_values import unpack
-from dynasty import config as C, engine as E, trade as T
+from dynasty import config as C, diagnosis as G, engine as E, trade as T
 
 D = json.loads((R / "data/dynasty_values.json").read_text()); P = [unpack(r) for r in D["players"]]; now = D["season"]
 LG = [C.LEAGUE,
@@ -32,6 +32,29 @@ one, _ = E.value_all(P, LG[0], now, D["fit"]); sf, _ = E.value_all(P, {**LG[0], 
 tep, _ = E.value_all(P, {**LG[0], "scoring": {**C.PPR, "te_rec_bonus": .5}}, now, D["fit"])
 tot = lambda rows, p: sum(sorted((r["vorp3"] for r in rows if r["pos"] == p), reverse=True)[:12])
 assert tot(sf, "QB") > 1.2 * tot(one, "QB") and tot(tep, "TE") > 1.05 * tot(one, "TE")
+# Team diagnosis: snake-draft made-up leagues, then compare every team and every trade idea
+cases, ideas = [], 0
+for lg in LG:
+    rows, _ = E.value_all(P, lg, now, D["fit"]); pool = sorted(rows, key=lambda r: -r["vorp3"])[:lg["teams"] * 16]; n = lg["teams"]
+    L = {"teams": [{"id": str(i), "name": "T%d" % i, "mine": False} for i in range(n)], "players": [{"key": r["key"], "team": str((i * 7 + i // n) % n)} for i, r in enumerate(pool)],
+         "picks": [{"season": now + 1 + y, "round": 1, "owner": str(i // 2)} for i in range(n) for y in (0, 1)]}
+    for me in range(6):
+        for i, t in enumerate(L["teams"]): t["mine"] = i == me
+        X = G.diagnose(L, P, lg, now, D["fit"]); tr = G.find_trades(X); ideas += len(tr); by = {t["id"]: t for t in X["teams"]}; M = by[str(me)]
+        assert len(tr) <= 3 and len({k for t in X["teams"] for k in [t["class"]]} & {n for _, n in C.CLASSES}) >= 2
+        for j in tr:
+            assert set(j["give"]) <= {r["key"] for r in M["roster"]} and set(j["get"]) <= {r["key"] for r in by[j["team"]]["roster"]}
+            assert j["gap"] <= C.FAIR_GAP and j["my_fix"] > 0 and j["their_fix"] > 0 and (j["my_now"] if j["i_contend"] else j["their_now"]) >= .5
+        cases.append({"lg": lg, "L": json.loads(json.dumps(L)), "teams": [[t["now"], t["vorp3"], t["class"], t["timeline"], t["strong"], t["weak"], t["now_rank"], t["future_rank"], [t["grades"][p] for p in C.POS]] for t in X["teams"]],
+                      "trades": [[j["team"], j["give"], j["get"], j["my_now"], j["their_now"], j["my_value"], j["their_value"], j["opposite"]] for j in tr]})
+f.write_text(json.dumps(cases))
+js = """global.window={};require(%r);const fs=require('fs'),x=JSON.parse(fs.readFileSync(%r)),e=window.DynastyValue.open(JSON.parse(fs.readFileSync(%r)));let bad=[];
+const eq=(a,b)=>typeof a==='number'?Math.abs(a-b)<.01:Array.isArray(a)?a.length===b.length&&a.every((v,i)=>eq(v,b[i])):a===b;
+x.forEach((c,i)=>{const D=e.diagnose(e.valueLeague(c.lg),c.L);D.teams.forEach((t,k)=>{const g=[t.now,t.vorp3,t.class,t.timeline,t.strong,t.weak,t.nowRank,t.futureRank,['QB','RB','WR','TE'].map(p=>t.grades[p])];if(!eq(g,c.teams[k]))bad.push([i,k,g,c.teams[k]])});
+const r=e.findTrades(D).map(j=>[j.team,j.give,j.get,j.my_now,j.their_now,j.my_value,j.their_value,j.opposite]);if(!eq(r,c.trades))bad.push([i,r,c.trades])});console.log(JSON.stringify(bad.slice(0,2)))""" % (str(R / "js/dynasty-value.js"), str(f), str(R / "data/dynasty_values.json"))
+bad = json.loads(subprocess.check_output(["node", "-e", js])); assert not bad, bad
+assert ideas >= 5, ideas
+
 n1, n2 = E.demand(LG[0]), E.demand(LG[1])
 assert n1["QB"]["waiver"] == n1["QB"]["roster"] and n2["QB"]["waiver"] > n2["QB"]["roster"] and n2["RB"]["waiver"] == n2["RB"]["roster"]  # superflex QBs only
 hurt = {**next(q for q in P if q["name"] == "Jayden Daniels"), "age": 25.0}; sc0 = E.scale(P, LG[0], [now, now - 1, now - 2])
