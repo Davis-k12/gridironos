@@ -4,7 +4,7 @@
 var CACHE = "gridironos-v1";
 var CORE = ["/", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png",
   "/data/weekly_radar.json", "/data/accuracy.json", "/data/sleeper_players_min.json", "/data/player_ids.json",
-  "/js/dynasty-store.js", "/js/dynasty-sync.js", "/js/dynasty-import.js", "/js/dynasty-value.js", "/js/draft-coach.js", "/js/dynasty-draft.js", "/data/dynasty_values.json"];
+  "/js/dynasty-store.js", "/js/dynasty-sync.js", "/js/dynasty-import.js", "/js/dynasty-value.js", "/js/draft-coach.js", "/js/dynasty-draft.js", "/js/chop.js", "/data/dynasty_values.json", "/data/player_trends.json"];
 var WAIT_MS = 6000;
 
 self.addEventListener("install", function (e) {

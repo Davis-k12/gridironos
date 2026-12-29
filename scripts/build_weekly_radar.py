@@ -984,6 +984,11 @@ def main() -> None:
         build_dynasty_values.build(season)
     except Exception as exc:
         print(f"::warning::Dynasty values were not updated: {exc}")
+    try:
+        import build_player_trends
+        build_player_trends.build(season, target_week)
+    except Exception as exc:
+        print(f"::warning::Player trends were not updated: {exc}")
 
     if args.lock_snapshot:
         push_locked_predictions_to_supabase(season, target_week, radar_players, args.snapshot_tag)

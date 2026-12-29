@@ -624,7 +624,7 @@
   <script src="./js/dynasty-value.js"></script>
   <script src="./js/draft-coach.js"></script>
   <script src="./js/dynasty-draft.js"></script>
-    <script src="./js/dynasty-draft.js"></script>
+    <script src="./js/chop.js"></script>
   <script>
     (function () {
       "use strict";
@@ -754,26 +754,26 @@
          3. DRAFT ROOM POOL (20 CORE PLAYERS — REDRAFT & DYNASTY)
          ======================================================================= */
       var BASE_DRAFT_POOL = [
-        { id: "chase", name: "Ja'Marr Chase", pos: "WR", team: "CIN", age: 26, adpR: 1.4, adpD: 2.8, fpoe: 1.2, risk: "INSULATED", rawS: { re: 112, rcy: 1520, rct: 12.5 } },
-        { id: "bijan", name: "Bijan Robinson", pos: "RB", team: "ATL", age: 24, adpR: 1.8, adpD: 3.4, fpoe: 0.8, risk: "INSULATED", rawS: { ra: 290, ry: 1420, rtd: 11, re: 62, rcy: 490, rct: 3 } },
-        { id: "gibbs", name: "Jahmyr Gibbs", pos: "RB", team: "DET", age: 24, adpR: 2.3, adpD: 3.9, fpoe: 2.1, risk: "INSULATED", rawS: { ra: 255, ry: 1340, rtd: 12, re: 64, rcy: 510, rct: 3.5 } },
-        { id: "jsn", name: "Jaxon Smith-Njigba", pos: "WR", team: "SEA", age: 24, adpR: 3.2, adpD: 4.1, fpoe: 0.4, risk: "INSULATED", rawS: { re: 108, rcy: 1390, rct: 10 } },
-        { id: "puka", name: "Puka Nacua", pos: "WR", team: "LAR", age: 25, adpR: 4.1, adpD: 5.2, fpoe: -0.6, risk: "INSULATED", rawS: { re: 114, rcy: 1440, rct: 9.5 } },
-        { id: "jj", name: "Justin Jefferson", pos: "WR", team: "MIN", age: 27, adpR: 4.9, adpD: 7.4, fpoe: -2.1, risk: "INSULATED", rawS: { re: 104, rcy: 1480, rct: 10 } },
-        { id: "cmc", name: "Christian McCaffrey", pos: "RB", team: "SF", age: 30, adpR: 5.1, adpD: 35.8, fpoe: -0.4, risk: "CUT_RISK", rawS: { ra: 260, ry: 1180, rtd: 10, re: 68, rcy: 540, rct: 3.5 } },
-        { id: "lamb", name: "CeeDee Lamb", pos: "WR", team: "DAL", age: 27, adpR: 6.4, adpD: 11.2, fpoe: -1.8, risk: "INSULATED", rawS: { re: 106, rcy: 1360, rct: 9.5 } },
-        { id: "jeanty", name: "Ashton Jeanty", pos: "RB", team: "LV", age: 23, adpR: 7.4, adpD: 6.1, fpoe: -0.9, risk: "INSULATED", rawS: { ra: 285, ry: 1320, rtd: 10.5, re: 44, rcy: 340, rct: 2 } },
-        { id: "nabers", name: "Malik Nabers", pos: "WR", team: "NYG", age: 23, adpR: 8.2, adpD: 4.9, fpoe: -2.4, risk: "INSULATED", rawS: { re: 108, rcy: 1340, rct: 9 } },
-        { id: "bowers", name: "Brock Bowers", pos: "TE", team: "LV", age: 24, adpR: 10.4, adpD: 5.8, fpoe: 0.4, risk: "INSULATED", rawS: { re: 104, rcy: 1160, rct: 8.5 } },
-        { id: "mcbride", name: "Trey McBride", pos: "TE", team: "ARI", age: 27, adpR: 12.1, adpD: 8.8, fpoe: -1.8, risk: "INSULATED", rawS: { re: 102, rcy: 1110, rct: 7.5 } },
-        { id: "allen", name: "Josh Allen", pos: "QB", team: "BUF", age: 30, adpR: 14.8, adpD: 1.2, fpoe: 1.4, risk: "INSULATED", rawS: { py: 4250, ptd: 32, pi: 10, ry: 560, rtd: 9 } },
-        { id: "daniels", name: "Jayden Daniels", pos: "QB", team: "WAS", age: 26, adpR: 18.4, adpD: 1.6, fpoe: 0.9, risk: "INSULATED", rawS: { py: 3900, ptd: 27, pi: 9, ry: 740, rtd: 6 } },
-        { id: "hampton", name: "Omarion Hampton", pos: "RB", team: "LAC", age: 23, adpR: 18.1, adpD: 13.2, fpoe: -2.0, risk: "INSULATED", rawS: { ra: 250, ry: 1140, rtd: 9.5, re: 38, rcy: 290, rct: 1.5 } },
-        { id: "henry", name: "Derrick Henry", pos: "RB", team: "BAL", age: 32, adpR: 19.2, adpD: 40.5, fpoe: 2.2, risk: "CUT_RISK", rawS: { ra: 285, ry: 1320, rtd: 13, re: 18, rcy: 130, rct: 0.5 } },
-        { id: "burrow", name: "Joe Burrow", pos: "QB", team: "CIN", age: 30, adpR: 21.5, adpD: 8.2, fpoe: 0.6, risk: "INSULATED", rawS: { py: 4650, ptd: 36, pi: 10, ry: 160, rtd: 1.5 } },
-        { id: "pickens", name: "George Pickens", pos: "WR", team: "DAL", age: 25, adpR: 24.2, adpD: 20.4, fpoe: -2.2, risk: "SAFE", rawS: { re: 84, rcy: 1220, rct: 8.5 } },
-        { id: "laporta", name: "Sam LaPorta", pos: "TE", team: "DET", age: 25, adpR: 26.4, adpD: 17.8, fpoe: -1.6, risk: "INSULATED", rawS: { re: 78, rcy: 880, rct: 7.5 } },
-        { id: "kittle", name: "George Kittle", pos: "TE", team: "SF", age: 33, adpR: 23.9, adpD: 39.2, fpoe: 2.4, risk: "CUT_RISK", rawS: { re: 74, rcy: 960, rct: 7 } }
+        { id: "chase", name: "Ja'Marr Chase", pos: "WR", team: "CIN", age: 26, adpR: 1.4, adpD: 2.8, rawS: { re: 112, rcy: 1520, rct: 12.5 } },
+        { id: "bijan", name: "Bijan Robinson", pos: "RB", team: "ATL", age: 24, adpR: 1.8, adpD: 3.4, rawS: { ra: 290, ry: 1420, rtd: 11, re: 62, rcy: 490, rct: 3 } },
+        { id: "gibbs", name: "Jahmyr Gibbs", pos: "RB", team: "DET", age: 24, adpR: 2.3, adpD: 3.9, rawS: { ra: 255, ry: 1340, rtd: 12, re: 64, rcy: 510, rct: 3.5 } },
+        { id: "jsn", name: "Jaxon Smith-Njigba", pos: "WR", team: "SEA", age: 24, adpR: 3.2, adpD: 4.1, rawS: { re: 108, rcy: 1390, rct: 10 } },
+        { id: "puka", name: "Puka Nacua", pos: "WR", team: "LAR", age: 25, adpR: 4.1, adpD: 5.2, rawS: { re: 114, rcy: 1440, rct: 9.5 } },
+        { id: "jj", name: "Justin Jefferson", pos: "WR", team: "MIN", age: 27, adpR: 4.9, adpD: 7.4, rawS: { re: 104, rcy: 1480, rct: 10 } },
+        { id: "cmc", name: "Christian McCaffrey", pos: "RB", team: "SF", age: 30, adpR: 5.1, adpD: 35.8, rawS: { ra: 260, ry: 1180, rtd: 10, re: 68, rcy: 540, rct: 3.5 } },
+        { id: "lamb", name: "CeeDee Lamb", pos: "WR", team: "DAL", age: 27, adpR: 6.4, adpD: 11.2, rawS: { re: 106, rcy: 1360, rct: 9.5 } },
+        { id: "jeanty", name: "Ashton Jeanty", pos: "RB", team: "LV", age: 23, adpR: 7.4, adpD: 6.1, rawS: { ra: 285, ry: 1320, rtd: 10.5, re: 44, rcy: 340, rct: 2 } },
+        { id: "nabers", name: "Malik Nabers", pos: "WR", team: "NYG", age: 23, adpR: 8.2, adpD: 4.9, rawS: { re: 108, rcy: 1340, rct: 9 } },
+        { id: "bowers", name: "Brock Bowers", pos: "TE", team: "LV", age: 24, adpR: 10.4, adpD: 5.8, rawS: { re: 104, rcy: 1160, rct: 8.5 } },
+        { id: "mcbride", name: "Trey McBride", pos: "TE", team: "ARI", age: 27, adpR: 12.1, adpD: 8.8, rawS: { re: 102, rcy: 1110, rct: 7.5 } },
+        { id: "allen", name: "Josh Allen", pos: "QB", team: "BUF", age: 30, adpR: 14.8, adpD: 1.2, rawS: { py: 4250, ptd: 32, pi: 10, ry: 560, rtd: 9 } },
+        { id: "daniels", name: "Jayden Daniels", pos: "QB", team: "WAS", age: 26, adpR: 18.4, adpD: 1.6, rawS: { py: 3900, ptd: 27, pi: 9, ry: 740, rtd: 6 } },
+        { id: "hampton", name: "Omarion Hampton", pos: "RB", team: "LAC", age: 23, adpR: 18.1, adpD: 13.2, rawS: { ra: 250, ry: 1140, rtd: 9.5, re: 38, rcy: 290, rct: 1.5 } },
+        { id: "henry", name: "Derrick Henry", pos: "RB", team: "BAL", age: 32, adpR: 19.2, adpD: 40.5, rawS: { ra: 285, ry: 1320, rtd: 13, re: 18, rcy: 130, rct: 0.5 } },
+        { id: "burrow", name: "Joe Burrow", pos: "QB", team: "CIN", age: 30, adpR: 21.5, adpD: 8.2, rawS: { py: 4650, ptd: 36, pi: 10, ry: 160, rtd: 1.5 } },
+        { id: "pickens", name: "George Pickens", pos: "WR", team: "DAL", age: 25, adpR: 24.2, adpD: 20.4, rawS: { re: 84, rcy: 1220, rct: 8.5 } },
+        { id: "laporta", name: "Sam LaPorta", pos: "TE", team: "DET", age: 25, adpR: 26.4, adpD: 17.8, rawS: { re: 78, rcy: 880, rct: 7.5 } },
+        { id: "kittle", name: "George Kittle", pos: "TE", team: "SF", age: 33, adpR: 23.9, adpD: 39.2, rawS: { re: 74, rcy: 960, rct: 7 } }
       ].map(function (p) {
         p.bye = NFL_BYE_WEEKS[p.team] || 11;
         return p;
@@ -1020,7 +1020,7 @@
             id: known ? known.id : "s" + row.player_id, sleeper_id: String(row.player_id),
             name: name, pos: pos, team: team, bye: NFL_BYE_WEEKS[team] || null,
             age: (ages && ages[row.player_id] && ages[row.player_id].a) || (known ? known.age : null),
-            fpoe: known ? known.fpoe : null, risk: known ? known.risk : null, adp: adp, best: best,
+            inj: pl.injury_status || (ages && ages[row.player_id] && ages[row.player_id].s) || "", adp: adp, best: best,
             rawS: {
               py: n(st.pass_yd), ptd: n(st.pass_td), pi: n(st.pass_int), ra: n(st.rush_att), ry: n(st.rush_yd), rtd: n(st.rush_td),
               re: n(st.rec), rcy: n(st.rec_yd), rct: n(st.rec_td), p2: n(st.pass_2pt), r2: n(st.rush_2pt), c2: n(st.rec_2pt)
@@ -1576,7 +1576,7 @@
             + '<td><div class="row" style="gap:8px;flex-wrap:nowrap;">'
             + '<span class="pos-pill pos-' + p.pos + '">' + p.pos + "</span>"
             + '<div style="min-width:0;">'
-            + '<div class="row" style="gap:6px;"><strong style="color:#fff;">' + esc(p.name) + '</strong>' + statusBadge(p)
+            + '<div class="row" style="gap:6px;"><strong style="color:#fff;">' + esc(p.name) + '</strong>' + statusBadge(p) + liveTag(p.id)
             + '<button type="button" class="' + locBadgeCls + '" data-action="cycle-loc" data-id="' + p.id + '" style="cursor:pointer;">' + locText + "</button></div>"
             + '<div class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + " " + p.opp + " • Def #" + p.defRk + " • Imp " + p.implied + "</div>"
             + "</div></div></td>"
@@ -1857,7 +1857,7 @@
           return '<tr class="clickable" data-action="inspect-player" data-id="' + s.p.id + '">'
             + '<td><span class="pos-pill pos-' + s.p.pos + '" style="width:50px;">' + s.slot + "</span></td>"
             + '<td><strong style="color:#fff;">' + esc(s.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + s.p.team + " " + s.p.opp + "</span>" + statusBadge(s.p)
-            + (s.locked ? ' <span class="badge badge-slate">LOCKED</span>' : "") + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + (s.locked || !s.p.model ? "" : " " + lightBadge(s.p, s.v.score)) + "</td>"
+            + (s.locked ? ' <span class="badge badge-slate">LOCKED</span>' : "") + (s.v.score >= 78 ? ' <span class="badge badge-emerald">SMASH ' + s.v.score.toFixed(0) + "</span>" : "") + (s.locked || !s.p.model ? "" : " " + lightBadge(s.p, s.v.score) + liveTag(s.p.id)) + "</td>"
             + '<td class="text-right mono" style="font-size:12px;">' + (s.locked
               ? '<strong style="color:#fff;">' + s.mc.pts.toFixed(1) + '</strong> <span class="badge badge-slate">' + (s.mc.final ? "FINAL" : "PLAYING") + "</span>"
               : '<span style="color:#94a3b8;">' + s.mc.floor + '</span> / <strong style="color:#fff;">' + s.mc.mean + '</strong> / <span style="color:#34d399;">' + s.mc.ceil + "</span>") + "</td>"
@@ -1870,7 +1870,7 @@
           ? benchList.map(function (b) {
               return '<tr class="clickable" data-action="inspect-player" data-id="' + b.p.id + '">'
                 + '<td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + "</span></td>"
-                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span>" + statusBadge(b.p) + " " + lightBadge(b.p, b.v.score) + "</td>"
+                + '<td><strong style="color:#e2e8f0;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + b.p.team + " " + b.p.opp + "</span>" + statusBadge(b.p) + liveTag(b.p.id) + " " + lightBadge(b.p, b.v.score) + "</td>"
                 + '<td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + b.mc.floor + " / <strong>" + b.mc.mean + "</strong> / " + b.mc.ceil + "</td>"
                 + "</tr>";
             }).join("")
@@ -1979,7 +1979,7 @@
         DRAFT_POOL.forEach(function (p) { var k = draftKey(p); if (k) have[k] = true; });
         var all = DRAFT_POOL.concat(V.rows.filter(function (r) { return !have[r.key] && r.vorp3 >= 1; }).map(function (r) {
           var x = (draftIndex.byKey || {})[r.key] || {};
-          return { id: "g" + r.key, key: r.key, sleeper_id: x.sleeper || null, name: r.name, pos: r.pos, team: x.nfl || "FA", bye: null, age: r.age, fpoe: null, risk: null, adp: {}, rawS: {} };
+          return { id: "g" + r.key, key: r.key, sleeper_id: x.sleeper || null, name: r.name, pos: r.pos, team: x.nfl || "FA", bye: null, age: r.age, adp: {}, rawS: {} };
         }));
         freeCache = { V: V, pool: DRAFT_POOL, all: all };
         return all;
@@ -1999,6 +1999,75 @@
           var x = s ? s[p.id] : { val: Math.max(0, Math.round(400 - Math.min(400, adpOf(p, "dynasty")))), row: null, est: true };
           return { p: p, val: x.val, row: x.row, est: x.est };
         });
+      }
+
+      /* ---- Chop drafts: the same VORP, then adjusted for lasting week to week (js/chop.js) ---- */
+      function chopDraft(mode) {
+        var ws = state.draft[mode];
+        return mode === "redraft" && !!window.ChopTools && (ws.chop === undefined ? getDraftFormat(mode).type === "chop" : ws.chop);
+      }
+      function draftStatus(p) {
+        var l = p.sleeper_id ? state.live.byId[String(p.sleeper_id)] : null;
+        return l ? l.status : p.inj || "";
+      }
+      function draftSwing(p) { var x = trends && trends.players[draftKey(p)]; return x && x.vol ? x.vol : 0; }
+      function myByeCounts(ws) {
+        var out = {};
+        Object.keys(ws.drafted).forEach(function (id) { var d = ws.drafted[id]; if (d.by === "ME" && d.bye) out[d.bye] = (out[d.bye] || 0) + 1; });
+        return out;
+      }
+      // Place on the plain value board, with no strategy or chop change, for the VALUE and REACH tags
+      function valueRanks(mode) {
+        var l = mode === "redraft" ? DRAFT_POOL.map(function (p) { return { id: p.id, v: scoreDraftAsset(p, mode, "balanced").val }; })
+          : dynastyBoard(DRAFT_POOL, "none").filter(function (x) { return !x.est; }).map(function (x) { return { id: x.p.id, v: x.val }; });
+        var out = {};
+        l.sort(function (a, b) { return b.v - a.v; }).forEach(function (x, i) { out[x.id] = i + 1; });
+        return out;
+      }
+      /* Every bye week with the players who are off taken out: my lineup, everyone else's, and my odds that week.
+         Spots nobody can fill count as a waiver-level starter, for every team, so an unfinished draft still compares fairly. */
+      function byePlan(ws, fmt, teams, chop) {
+        var sides = { ME: [] }, slots = lineupSlots(fmt), sc = state.scoring, spare = {};
+        ["QB", "RB", "WR", "TE"].forEach(function (pos) { var g = draftBaseline(pos, sc, fmt) / 17; spare[pos] = { mean: g, sd: ChopTools.swing(pos, g, 0) }; });
+        function empty(list) { return list.reduce(function (b, pos) { return !b || spare[pos].mean > b.mean ? spare[pos] : b; }, null); }
+        for (var i = 1; i <= teams; i++) if (i !== ws.slot) sides[i] = [];
+        Object.keys(ws.drafted).forEach(function (id) {
+          var d = ws.drafted[id], p = draftPlayer(id), k = d.by === "ME" ? "ME" : snakeSlot(d.pick || 1, teams);
+          if (!p || !sides[k]) return;
+          var g = Math.max(0, scoreDraftAsset(p, "redraft", "balanced").pts / 17);
+          sides[k].push({ id: id, name: p.name, pos: p.pos, bye: d.bye || p.bye, mean: g, sd: ChopTools.swing(p.pos, g, draftSwing(p)) });
+        });
+        function week(w) {
+          function side(k) { return ChopTools.bestLineup(sides[k].filter(function (x) { return x.bye !== w; }), slots, empty); }
+          var me = side("ME"), others = Object.keys(sides).filter(function (k) { return k !== "ME"; }).map(side);
+          // One team is cut each week, so by then the weakest are usually gone
+          if (chop && w) others = others.sort(function (a, b) { return b.mean - a.mean; }).slice(0, Math.max(1, others.length - (w - 1)));
+          return { week: w, mean: me.mean, odds: chop ? 1 - ChopTools.lowest(me, others) : ChopTools.beatAverage(me, others), out: sides.ME.filter(function (x) { return x.bye === w; }) };
+        }
+        var plan = { full: week(0), weeks: [], n: sides.ME.length }, worst = null;
+        for (var w = 5; w <= 14; w++) { var x = week(w); plan.weeks.push(x); if (x.out.length && (!worst || x.mean < worst.mean)) worst = x; }
+        plan.worst = worst;
+        return plan;
+      }
+      function puntWeekOf(ws, plan) { return ws.byeMode !== "punt" ? 0 : ws.puntWeek || (plan && plan.worst ? plan.worst.week : 0); }
+      function byeCard(ws, plan, punt, chop) {
+        if (!plan) return "";
+        function pc(x) { return Math.round(x * 100) + "%"; }
+        var word = chop ? "Survive" : "Beat an average team", rows = plan.weeks.filter(function (x) { return x.out.length || x.week === punt; });
+        var at = plan.weeks.find(function (x) { return x.week === punt; }), rest = plan.weeks.filter(function (x) { return x.week !== punt; });
+        var avg = rest.reduce(function (s, x) { return s + x.odds; }, 0) / Math.max(1, rest.length);
+        var head = !plan.n ? "Draft a player to see your lineup in every bye week."
+          : punt ? "Punting Week " + punt + ": your lineup drops from about " + plan.full.mean.toFixed(0) + " to " + at.mean.toFixed(0) + " points, with " + pc(at.odds) + " odds to " + (chop ? "survive" : "win") + ". The other bye weeks average " + pc(avg) + ". The coach now leans toward Week " + punt + " byes."
+            + (chop && at.odds < 0.9 ? " In a chop league one bad week ends your season, so spreading byes is usually safer." : "")
+          : plan.worst ? "Toughest bye week is Week " + plan.worst.week + ": about " + plan.worst.mean.toFixed(0) + " points instead of " + plan.full.mean.toFixed(0) + ", with " + pc(plan.worst.odds) + " odds to " + (chop ? "survive" : "win") + "." : "No byes on your roster yet.";
+        return '<div class="card card-pad stack" id="bye-plan" style="gap:8px;"><div class="row-between"><strong style="font-size:13px;">Bye Week Plan</strong><span class="badge badge-amber">' + (ws.byeMode === "punt" ? "PUNT A WEEK" : "SPREAD") + "</span></div>"
+          + '<div style="font-size:12px;color:#cbd5e1;" id="bye-head">' + head + "</div>"
+          + (ws.byeMode === "punt" ? '<div class="row"><label class="kpi-label" for="sel-punt-week">Week to punt:</label><select id="sel-punt-week" class="select" data-action="set-punt-week" style="width:auto;padding:5px 8px;font-size:12px;"><option value="0">Pick for me</option>'
+            + plan.weeks.map(function (x) { return '<option value="' + x.week + '"' + (ws.puntWeek === x.week ? " selected" : "") + ">Week " + x.week + "</option>"; }).join("") + "</select></div>" : "")
+          + (rows.length && plan.n ? '<div class="table-wrap"><table><thead><tr><th>Week</th><th>Off</th><th class="text-right">Lineup</th><th class="text-right" style="white-space:normal;">' + word + "</th></tr></thead><tbody>" + rows.map(function (x) {
+              return '<tr data-week="' + x.week + '"' + (x.week === punt ? ' style="background:rgba(245,158,11,0.1);"' : "") + '><td class="mono">W' + x.week + (x.week === punt ? " (punt)" : "") + '</td><td style="font-size:12px;white-space:normal;">' + (x.out.map(function (o) { return esc(o.name); }).join(", ") || "Nobody") + '</td><td class="text-right mono">' + x.mean.toFixed(1) + '</td><td class="text-right mono">' + pc(x.odds) + "</td></tr>";
+            }).join("") + "</tbody></table></div>" : "")
+          + '<div class="kpi-sub">Rough odds from season projections. Empty spots count as waiver-level starters.' + (chop ? " One team is cut each week." : "") + "</div></div>";
       }
 
       function draftOne(ws, p, by) {
@@ -2039,6 +2108,8 @@
         var ws = state.draft[mode];
         var isR = mode === "redraft", rookie = rookieDraft(mode);
         if (!isR) wantDraftData();
+        wantTrends();
+        var chop = chopDraft(mode);
         var fmt = roomFormat(mode);
         var teams = Math.max(2, fmt.teams);
         if (ws.slot > teams) ws.slot = teams;
@@ -2059,10 +2130,16 @@
           }
         });
 
+        var plan = isR && window.ChopTools ? byePlan(ws, fmt, teams, chop) : null, punt = plan ? puntWeekOf(ws, plan) : 0, byeCounts = myByeCounts(ws);
+        var ranks = rookie ? {} : valueRanks(mode), allPicks = teams * (window.DraftCoach ? DraftCoach.rounds(fmt) : 15);
         var open = roomPool(mode).filter(function (p) { return !ws.drafted[p.id]; });
         var avail = (isR ? open.map(function (p) {
           var s = scoreDraftAsset(p, mode, ws.strategy);
-          return { p: p, val: s.val, pts: s.pts };
+          var it = { p: p, val: s.val, raw: s.val, pts: s.pts, notes: [], bench: 1 };
+          if (!chop) return it;
+          var c = ChopTools.draftAdjust({ pos: p.pos, pts: s.pts, val: s.val, bye: p.bye, status: draftStatus(p), vol: draftSwing(p) }, { byes: byeCounts, puntWeek: punt, line: draftBaseline(p.pos, state.scoring, fmt) });
+          it.val = c.val; it.notes = c.notes; it.bench = c.bench; it.hurt = c.hurt;
+          return it;
         }) : dynastyBoard(open, ws.strategy)).sort(function (a, b) { return b.val - a.val || adpOf(a.p, mode) - adpOf(b.p, mode); });
 
         // Tiers cover the best 60 available; everyone after that is depth
@@ -2101,12 +2178,13 @@
           var cliffBadge = !filtering && t !== tiers[3] && t.items.length <= 2 ? '<span class="badge badge-amber">CLIFF ALERT (' + t.items.length + " LEFT)</span>" : "";
           var rows = t.items.map(function (it) {
             var p = it.p;
-            var byeWarn = isR && ws.byeMode === "spread" && p.bye && myByes[p.bye] ? '<span class="badge badge-amber">BYE CLASH W' + p.bye + "</span>" : "";
+            var byeWarn = isR && !chop && ws.byeMode === "spread" && p.bye && myByes[p.bye] ? '<span class="badge badge-amber">BYE CLASH W' + p.bye + "</span>" : "";
             var noGrade = !isR && it.est ? '<span class="badge badge-slate">NO GRADE, ADP ONLY</span>' : "";
-            var buyLow = isR && p.fpoe !== null && p.fpoe <= -1.5 ? '<span class="badge badge-emerald">BUY LOW (' + p.fpoe + ")</span>" : "";
+            var deal = rookie || !ranks[p.id] ? "" : draftTag(ws.pick, adpOf(p, mode), ranks[p.id], isR ? it.raw > 0 : it.row && it.row.grade >= TAG.grade, allPicks);
+            var chopNotes = (it.notes || []).map(function (n) { return '<span class="badge badge-' + n[1] + '">' + n[0] + "</span>"; }).join("") + (isR ? statusBadge({ injury_status: draftStatus(p) }) : "");
             return "<tr>"
-              + '<td><div class="row" style="gap:8px;"><span class="pos-pill pos-' + p.pos + '">' + p.pos + '</span><div><strong style="color:#fff;">' + esc(p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + (p.age || it.row ? " • Age " + Math.floor(it.row ? it.row.age : p.age) : "") + (p.bye ? " • W" + p.bye : "") + "</span><div class='row' style='margin-top:3px;gap:4px;'>" + byeWarn + noGrade + buyLow + "</div></div></div></td>"
-              + '<td class="text-right mono"><div style="font-weight:800;color:' + (isR ? "#34d399" : it.row ? gradeColor(it.row.grade) : "#94a3b8") + ';">' + (isR ? it.val + " VORP" : it.row ? Math.floor(it.row.grade) + ' <span style="color:#e2e8f0;">+' + Math.round(it.row.vorp3) + "</span>" : "—") + '</div><div style="font-size:10px;color:#94a3b8;">' + (isR ? it.pts + " Pts" : "Score " + it.val) + " • ADP " + adpText(p) + "</div></td>"
+              + '<td><div class="row" style="gap:8px;"><span class="pos-pill pos-' + p.pos + '">' + p.pos + '</span><div><strong style="color:#fff;">' + esc(p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + (p.age || it.row ? " • Age " + Math.floor(it.row ? it.row.age : p.age) : "") + (p.bye ? " • W" + p.bye : "") + "</span><div class='row' style='margin-top:3px;gap:4px;'>" + deal + byeWarn + noGrade + chopNotes + "</div></div></div></td>"
+              + '<td class="text-right mono"><div style="font-weight:800;color:' + (isR ? "#34d399" : it.row ? gradeColor(it.row.grade) : "#94a3b8") + ';">' + (isR ? it.val + (chop ? " CHOP" : " VORP") : it.row ? Math.floor(it.row.grade) + ' <span style="color:#e2e8f0;">+' + Math.round(it.row.vorp3) + "</span>" : "—") + '</div><div style="font-size:10px;color:#94a3b8;">' + (isR ? (chop ? it.raw + " VORP" : it.pts + " Pts") : "Score " + it.val) + " • ADP " + adpText(p) + "</div></td>"
               + '<td class="text-right"><div class="row" style="justify-content:flex-end;gap:5px;">'
               + '<button type="button" class="btn btn-xs btn-emerald-solid" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + p.id + '">Draft Player</button>'
               + '<button type="button" class="btn btn-xs" data-action="draft-player" data-mode="' + mode + '" data-by="OPP" data-id="' + p.id + '">Taken</button>'
@@ -2129,7 +2207,16 @@
           }).sort(function (a, b) { return b.score - a.score; });
           needText = weak.length ? "Weak spots on your synced team: " + weak.join(", ") + "." : mineNow && mineNow.roster.length ? "No weak spots on your synced team, so take the best value." : "";
         } else if (window.DraftCoach) {
-          coach = DraftCoach.rank(avail.map(function (it) { return { pos: it.p.pos, val: it.val, adp: adpOf(it.p, mode), p: it.p }; }), myPos, fmt, mode, ws.pick);
+          coach = DraftCoach.rank(avail.map(function (it) { return { pos: it.p.pos, val: isR && punt ? it.val - ChopTools.puntAdjust(it.pts, it.p.bye, punt) : it.val, adp: adpOf(it.p, mode), p: it.p, it: it }; }), myPos, fmt, mode, ws.pick);
+          if (chop) {
+            // Bench picks have to be usable in the first month. Starter weights are untouched.
+            coach.forEach(function (c) {
+              if (!c.fills) { c.score *= c.x.it.bench; if (c.x.it.bench === 1) c.why = "Usable depth from Week 1. " + c.why; }
+              var n = c.x.it.notes.filter(function (x) { return x[0] === "STEADY" || /^EARLY/.test(x[0]); }).map(function (x) { return x[0] === "STEADY" ? "Steady scorer." : "Off early, Week " + c.x.p.bye + "."; });
+              c.why += (n.length ? " " + n.join(" ") : "");
+            });
+            coach.sort(function (a, b) { return b.score - a.score || a.x.adp - b.x.adp; });
+          }
           var look = DraftCoach.outlook(myPos, fmt, mode), need = ["QB", "RB", "WR", "TE"].filter(function (x) { return look.by[x].fills === x; });
           needText = look.open ? look.open + " starting spot" + (look.open === 1 ? "" : "s") + " open" + (need.length ? ". Still need: " + need.join(", ") : "") + "." : "Your starting lineup is full.";
         } else coach = avail.map(function (it) { return { x: { p: it.p }, why: "Best value left." }; });
@@ -2171,6 +2258,7 @@
           + (!isR && DYN ? '<div class="card card-pad stack"><div style="font-weight:800;color:#a78bfa;font-size:13px;">League Data</div><div class="stack" id="dynasty-data" style="gap:10px;">' + dynastyCard() + "</div></div>" : "")
           + '<div class="card card-pad row-between">'
           + '<div class="row"><span class="kpi-label">' + esc(draftFormatLabel(fmt) + " Strategy:") + "</span>" + stratBtns
+          + (isR && window.ChopTools ? '<button type="button" class="btn btn-sm' + (chop ? " btn-rose" : "") + '" id="btn-chop-draft" aria-pressed="' + chop + '" data-action="toggle-chop-draft">Chop Mode: ' + (chop ? "On" : "Off") + "</button>" : "")
           + (isR ? '<button type="button" class="btn btn-sm btn-amber" data-action="toggle-bye-mode">Bye: ' + (ws.byeMode === "spread" ? "Spread" : "Punt-a-Week") + "</button>" : "")
           + "</div>"
           + '<div class="row">'
@@ -2195,8 +2283,9 @@
               var pl = c[0].x.p;
               return '<div class="kpi-box coach-pick"' + (i ? "" : ' style="border-color:rgba(52,211,153,0.45);"') + '><div class="kpi-label" style="color:' + c[2] + ';">' + c[1] + '</div><div class="row-between" style="margin-top:6px;"><strong>' + esc(pl.name) + " (" + pl.pos + ')</strong><button type="button" class="btn btn-xs' + (i ? "" : " btn-emerald-solid") + '" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + pl.id + '">Draft</button></div><div style="font-size:11px;color:#94a3b8;margin-top:4px;">' + esc(c[0].why) + " ADP " + adpText(pl) + ".</div></div>";
             }).join("")
-          + '<div class="kpi-sub">' + (isR ? "The coach weighs your roster and open spots. The board is value only." : "Grade and + are the same numbers as League Data and the trade checker. Score is those numbers after your strategy, and it sets the order.") + '</div>'
+          + '<div class="kpi-sub">' + (isR ? (chop ? "Chop score is VORP adjusted for early byes, injuries and how steady a player is week to week. The coach also weighs your open spots." : "The coach weighs your roster and open spots. The board is value only.") : "Grade and + are the same numbers as League Data and the trade checker. Score is those numbers after your strategy, and it sets the order.") + '</div>'
           + "</div>"
+          + byeCard(ws, plan, punt, chop)
           + '<div class="card card-pad"><div style="font-weight:800;font-size:13px;margin-bottom:6px;">Your Roster (' + myRoster.length + ")</div>" + rosterHtml + "</div>"
           + "</div></div>";
 
@@ -2206,7 +2295,28 @@
       /* =======================================================================
          11. TAB 5 — CHOP WAR ROOM (CHOPBLOCK)
          ======================================================================= */
+      /* A team's projected week: points already scored, plus the best lineup from everyone still to play. null when its roster isn't known. */
+      function teamWeek(t, week) {
+        if (!t.ids || !t.ids.length) return null;
+        var now = week === state.cloudFeed.week && state.chop.week === week, on = (now && t.line && t.line.starters) || [], pts = (t.line && t.line.points) || {}, list = [], base = 0;
+        var have = {};
+        state.radar.players.forEach(function (p) {
+          var sid = String(p.sleeper_id);
+          if (t.ids.indexOf(sid) === -1) return;
+          have[sid] = true;
+          if (now && hasStarted(p)) {
+            if (on.indexOf(sid) === -1) return;
+            var left = gameLeft(p), mc = runMonteCarlo(p);
+            list.push({ id: p.id, pos: p.pos, mean: (Number(pts[sid]) || 0) + mc.mean * left, sd: mc.sd * Math.sqrt(left), lock: true });
+          } else list.push(lineupPlayer(p, week));
+        });
+        // Starters who are not on the radar still count for what they have scored
+        if (now) on.forEach(function (sid) { if (!have[sid]) base += Number(pts[sid]) || 0; });
+        var L = ChopTools.bestLineup(list, lineupSlots(state.leagueFormat));
+        return { mean: L.mean + base, sd: L.sd };
+      }
       function renderChopTab() {
+        wantTrends();
         var ch = state.chop;
         var alive = ch.teams.filter(function (t) { return t.alive; }).sort(function (a, b) { return b.score - a.score; });
         var chopped = ch.teams.filter(function (t) { return !t.alive; });
@@ -2221,6 +2331,13 @@
         var myFaab = meAlive ? mine.faab : 0;
         var rivalMax = others.reduce(function (m, t) { return Math.max(m, t.faab); }, 0);
 
+        // This week until every game has kicked off, then next week
+        var ahead = weeksLeft(), risk = null, proj = {}, riskWeek = ch.live && weekIsOver() && ahead.length > 1 ? ahead[1] : state.cloudFeed.week;
+        if (window.ChopTools && meAlive && others.length) {
+          alive.forEach(function (t) { proj[t.id] = ch.live ? teamWeek(t, riskWeek) : { mean: t.score, sd: 22 }; });
+          if (alive.every(function (t) { return proj[t.id]; })) risk = ChopTools.standing(proj[mine.id], others.map(function (t) { return proj[t.id]; }));
+        }
+
         var rows = alive.map(function (t, idx) {
           var isBottom = idx === alive.length - 1 && started;
           var isMe = t.id === ch.myTeamId;
@@ -2231,7 +2348,7 @@
             + '<td class="mono" style="color:#64748b;">#' + (idx + 1) + "</td>"
             + '<td><strong style="color:' + (isMe ? "#6ee7b7" : "#fff") + ';">' + esc(t.name) + (isMe && ch.live ? " (You)" : "") + "</strong></td>"
             + '<td class="text-right mono" style="color:#34d399;font-weight:700;">$' + t.faab + "</td>"
-            + '<td class="text-right mono"><strong style="color:#fff;margin-right:8px;">' + t.score.toFixed(1) + "</strong>" + statusBadge + "</td>"
+            + '<td class="text-right mono"><strong style="color:#fff;margin-right:8px;">' + t.score.toFixed(1) + "</strong>" + statusBadge + (ch.live && proj[t.id] ? '<div style="font-size:10px;color:#94a3b8;">W' + riskWeek + " proj " + proj[t.id].mean.toFixed(1) + "</div>" : "") + "</td>"
             + "</tr>";
         }).join("") || '<tr><td colspan="4" style="text-align:center;color:#64748b;">No active teams found.</td></tr>';
 
@@ -2261,24 +2378,29 @@
             x.edge = x.mc.mean - (replacement[x.p.pos] || 0);
             return x;
           }).sort(function (a, b) { return b.edge - a.edge; }).slice(0, 5);
-        function bidBox(label, amount, color) {
-          return '<div><div class="kpi-label">' + label + '</div><div class="mono" style="font-weight:800;' + color + '">$' + Math.max(0, Math.min(myFaab, Math.round(amount))) + "</div></div>";
-        }
+        var rivals = others.map(function (t) { return t.faab; }), mood = risk ? risk.mood : "even", last = !!risk && risk.rank === risk.n;
+        function pc(x) { return Math.max(1, Math.min(99, Math.round(x * 100))) + "%"; }
         var targetsHtml = targets.map(function (x) {
-          var share = Math.min(0.45, Math.max(0.03, (x.edge + 6) / 25));
-          var win = Math.max(rivalMax, myFaab * 0.25) * share;
-          return '<div class="kpi-box"><div class="row-between"><strong>' + esc(x.p.name) + " (" + x.p.pos + ", " + x.p.team + ')</strong><span class="badge badge-emerald">' + x.mc.mean + " PROJ</span></div>"
-            + (myFaab > 0 ? '<div class="three-col" style="margin-top:8px;text-align:center;">' + bidBox("Safe", win * 0.78, "") + bidBox("Winning", win, "color:#34d399;") + bidBox("Aggressive", win * 1.2, "color:#f59e0b;") + "</div>" : "")
+          var B = myFaab > 0 && window.ChopTools ? ChopTools.bidTiers(rivals, myFaab, x.edge, mood, last) : null;
+          return '<div class="kpi-box chop-target"><div class="row-between"><span><strong>' + esc(x.p.name) + " (" + x.p.pos + ", " + x.p.team + ")</strong>" + liveTag(x.p.id) + '</span><span class="badge badge-emerald">' + x.mc.mean + " PROJ</span></div>"
+            + (B ? '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px;text-align:center;">' + B.list.map(function (b, i) {
+                var on = i === B.pick;
+                return '<div class="bid-tier" style="padding:5px 1px;border-radius:7px;border:1px solid ' + (on ? "#34d399" : "transparent") + ';"><div style="font-size:9.5px;color:#94a3b8;">' + b.name + '</div><div class="mono" style="font-weight:800;' + (on ? "color:#34d399;" : "") + '">$' + b.bid + '</div><div class="mono" style="font-size:10px;color:#94a3b8;">' + pc(b.win) + "</div></div>";
+              }).join("") + "</div>" : "")
             + "</div>";
         }).join("") || '<div style="font-size:12px;color:#94a3b8;">No unowned players with a projection this week.</div>';
+        var moodText = !risk ? (ch.live && meAlive && others.length ? "Refresh scores to load every roster, then bids will follow your risk." : "")
+          : mood === "danger" ? "You project " + nth(risk.rank) + " of " + risk.n + " in Week " + riskWeek + ", so bids are pushed up. Saved FAAB is worth nothing if you are cut."
+          : mood === "safe" ? "You project " + nth(risk.rank) + " of " + risk.n + " in Week " + riskWeek + ", so bids are held down. Save FAAB for a worse week."
+          : "You project " + nth(risk.rank) + " of " + risk.n + " in Week " + riskWeek + ", so bids are balanced.";
 
         var bidHtml;
-        if (myFaab > 0) {
-          var simBid = Math.max(1, Math.min(ch.simBid, myFaab));
-          var winProb = simBid > rivalMax ? 99 : Math.min(95, Math.max(3, Math.round((simBid / Math.max(1, rivalMax * 0.62)) * 78)));
-          bidHtml = '<div class="row-between"><span class="kpi-label">Simulated Bid:</span><strong class="mono" style="font-size:18px;color:#34d399;">$' + simBid + "</strong></div>"
+        if (myFaab > 0 && window.ChopTools) {
+          var simBid = Math.max(1, Math.min(ch.simBid, myFaab)), who = targets.find(function (x) { return x.p.id === ch.simTarget; }) || targets[0], winProb = ChopTools.winChance(simBid, rivals, who ? who.edge : 0);
+          bidHtml = (targets.length ? '<select class="select" id="sel-sim-target" aria-label="Player to bid on" data-action="set-chop-target" style="font-size:12px;">' + targets.map(function (x) { return '<option value="' + esc(x.p.id) + '"' + (x === who ? " selected" : "") + ">" + esc(x.p.name) + "</option>"; }).join("") + "</select>" : "")
+            + '<div class="row-between"><span class="kpi-label">Simulated Bid:</span><strong class="mono" style="font-size:18px;color:#34d399;">$' + simBid + "</strong></div>"
             + '<input type="range" min="1" max="' + myFaab + '" step="1" value="' + simBid + '" data-action="set-chop-bid" style="width:100%;" />'
-            + '<div class="row-between" style="font-size:12px;"><span style="color:#94a3b8;">Estimated Bid Win Probability:</span><strong class="mono" style="color:' + (winProb >= 70 ? "#34d399" : "#f59e0b") + ';">' + winProb + "%</strong></div>"
+            + '<div class="row-between" style="font-size:12px;"><span style="color:#94a3b8;">Estimated Bid Win Probability:</span><strong class="mono" id="sim-win" style="color:' + (winProb >= 0.7 ? "#34d399" : "#f59e0b") + ';">' + pc(winProb) + "</strong></div>"
             + '<div class="kpi-sub">Most any other team can bid: $' + rivalMax + "</div>";
         } else {
           bidHtml = '<div style="font-size:12px;color:#94a3b8;">' + (!mine ? "We couldn&#39;t tell which team is yours. Look up your Sleeper username under Connect League, then sync again." : !meAlive ? "Your team has been chopped." : "You have $0 FAAB left, so only $0 claims are possible. Most any other team can bid: $" + rivalMax + ".") + "</div>";
@@ -2294,11 +2416,12 @@
           + '<div class="kpi-box"><div class="kpi-label">Remaining / Chopped</div><div class="kpi-val" style="color:#38bdf8;">' + alive.length + ' <span class="kpi-sub">/ ' + chopped.length + " chopped</span></div></div>"
           + '<div class="kpi-box"><div class="kpi-label">Your Remaining FAAB</div><div class="kpi-val" style="color:#f59e0b;">' + (mine ? "$" + mine.faab : "—") + "</div></div>"
           + "</div>"
+          + (risk ? '<div class="card card-pad" id="chop-risk" style="border-color:' + { danger: "rgba(244,63,94,0.6)", even: "rgba(245,158,11,0.45)", safe: "rgba(52,211,153,0.45)" }[mood] + ';"><div class="row-between"><strong>Week ' + riskWeek + " chance you are cut</strong>" + '<strong class="mono" style="font-size:20px;color:' + { danger: "#fb7185", even: "#fbbf24", safe: "#34d399" }[mood] + ';">' + pc(risk.risk) + '</strong></div><div class="kpi-sub">' + moodText + "</div></div>" : moodText ? '<div class="card card-pad kpi-sub">' + moodText + "</div>" : "")
           + '<div class="two-col">'
           + '<div class="card"><div class="card-header"><strong>' + title + '</strong><span class="badge badge-rose">' + alive.length + ' Alive</span></div><div class="table-wrap"><table><thead><tr><th>Rk</th><th>Team</th><th class="text-right">FAAB</th><th class="text-right">Score / Status</th></tr></thead><tbody>' + rows + "</tbody></table></div></div>"
           + '<div class="stack">'
           + '<div class="card card-pad stack">'
-          + '<div><div style="font-weight:800;color:#fda4af;font-size:13px;">Top Unowned Waiver Targets</div><div class="kpi-sub">Best free agents for your scoring, by Week ' + (state.cloudFeed.week || 16) + " projection." + (myFaab > 0 ? " Bids are estimates, not league data." : "") + "</div></div>"
+          + '<div><div style="font-weight:800;color:#fda4af;font-size:13px;">Top Unowned Waiver Targets</div><div class="kpi-sub">Best free agents for your scoring, by Week ' + (state.cloudFeed.week || 16) + " projection." + (myFaab > 0 ? " The green box fits your week. The % is the estimated chance to win. Bids are estimates, not league data." : "") + "</div></div>"
           + targetsHtml
           + "</div>"
           + '<div class="card card-pad stack">'
@@ -2379,6 +2502,7 @@
           + '<div class="drawer-panel" data-stop="true">'
           + '<div class="card-header"><div><div class="mono" style="font-size:11px;color:#38bdf8;">' + p.pos + " • " + p.team + " " + p.opp + '</div><div style="font-size:18px;font-weight:900;color:#fff;">' + esc(p.name) + '</div></div><button type="button" class="btn btn-xs" data-action="close-inspector">✕</button></div>'
           + '<div class="modal-body stack">'
+          + (liveTags()[p.id] ? '<div class="kpi-box" id="tag-why" style="font-size:12px;color:#cbd5e1;">' + liveTag(p.id) + " " + esc(liveTags()[p.id].why) + "</div>" : "")
           + '<div class="kpi-box" style="border-color:rgba(245,158,11,0.45);"><div class="row-between"><div><div class="kpi-label" style="color:#fcd34d;">Breakout Score</div><div class="row" style="margin-top:6px;">' + lightBadge(p, v.score) + tagsHtml + '</div></div><div class="mono" style="font-size:28px;font-weight:900;color:#34d399;">' + v.score.toFixed(1) + "</div></div></div>"
           + '<div class="kpi-box stack" style="gap:10px;">'
           + '<div class="row-between"><span style="font-size:12px;font-weight:800;color:#38bdf8;">Projected Points (' + esc(state.scoring.shortName) + ')</span><button type="button" class="btn btn-xs btn-cyan-solid" data-action="rerun-sim" data-id="' + p.id + '">↻ Re-Run Sim</button></div>'
@@ -2916,6 +3040,8 @@
           showOffline(res.headers.get("x-gridironos-saved") === "1" || navigator.onLine === false, json.updated_utc);
           if (onlyIfNew && json.updated_utc === state.cloudFeed.updated) return;
           if (json && Array.isArray(json.players) && json.players.length > 0) {
+            // New week, new trends file
+            if (trends && json.week && trends.week !== json.week) { trendsAsked = false; setTimeout(wantTrends, 0); }
             state.radar.players = json.players.map(function (p) {
               var st = String(p.injury_status || "").toUpperCase();
               if (st === "IR" || st === "OUT" || st === "PUP" || st === "SUS" || st === "SUSPENDED") {
@@ -3074,6 +3200,7 @@
             name: (u && u.metadata && u.metadata.team_name) || (u && u.display_name) || ("Team #" + r.roster_id),
             score: wk.pts[r.roster_id] || 0,
             faab: Math.max(0, budget - Number(rs.waiver_budget_used || 0)),
+            ids: (r.players || []).map(String), line: (wk.lines && wk.lines[r.roster_id]) || null,
             alive: !rs.eliminated && Array.isArray(r.players) && r.players.length >= minPlayers
           };
         });
@@ -3270,6 +3397,106 @@
         if (state.activeTab === "dynasty" && document.getElementById("dynasty-data")) renderDraftTab("dynasty");
       }
 
+      /* ---- Recent form, role and schedule (data/player_trends.json), and the live BUY LOW / CUT RISK tags ---- */
+      var trends = null, trendsAsked = false, tagCache = null;
+      var TAG = { buyGap: 1.5, minGames: 2, drop: 0.2, minSnap: 15, weeks: 3, draft: 12, grade: 75 };
+      function wantTrends() {
+        if (trendsAsked) return;
+        trendsAsked = true;
+        Promise.all([getJson("./data/player_trends.json").catch(function () { return null; }), playerIndex()]).then(function (got) {
+          trends = got[0] && got[0].players ? got[0] : null;
+          if (!draftIndex) draftIndex = got[1] || { missing: true };
+          tagCache = null;
+          if (!isTyping()) renderAll();
+        });
+      }
+      function trendOf(p) { return (trends && trends.players[p.id]) || null; }
+      // How this team's matchup in a later week compares with this week's. 0 on a bye.
+      function weekFactor(p, week) {
+        if (!trends || !trends.teams[p.team]) return NFL_BYE_WEEKS[p.team] === week ? 0 : 1;
+        var g = trends.teams[p.team].find(function (x) { return x[0] === week; }), now = trends.def[p.opp_team];
+        if (!g) return 0;
+        return ((trends.def[g[1]] || {})[p.pos] || 1) / ((now || {})[p.pos] || 1);
+      }
+      function weeksLeft() {
+        var w = state.cloudFeed.week || 16, out = [], last = trends ? trends.last_week : 17;
+        for (var i = w; i <= Math.max(w, last); i++) out.push(i);
+        return out;
+      }
+      // Rest-of-season points a game: this week's projection, moved to the matchups that are left
+      function restPpg(p) {
+        var f = weeksLeft().map(function (w) { return weekFactor(p, w); }).filter(function (x) { return x > 0; });
+        return runMonteCarlo(p).mean * (f.length ? f.reduce(function (a, b) { return a + b; }, 0) / f.length : 1);
+      }
+      function recentPpg(p) {
+        var x = trendOf(p), zero = {};
+        if (!x || x.n < TAG.minGames || !x.l3) return null;
+        Object.keys(p.raw || {}).forEach(function (k) { zero[k] = 0; });
+        return scoreRawLine(Object.assign(zero, x.l3), p.pos, state.scoring);
+      }
+      function lineupPlayer(p, week) {
+        var mc = runMonteCarlo(p), f = week === state.cloudFeed.week ? 1 : weekFactor(p, week);
+        return { id: p.id, pos: p.pos, mean: outLabel(p) ? 0 : mc.mean * f, sd: outLabel(p) || !f ? 0 : mc.sd };
+      }
+      // The next weeks a player can still start in: this one only counts until his game kicks off
+      function nextWeeks() {
+        var w = weeksLeft();
+        if (w.length > 1 && weekIsOver()) w = w.slice(1);
+        return w.slice(0, TAG.weeks);
+      }
+      function weekIsOver() { return state.radar.players.length > 0 && state.radar.players.every(hasStarted); }
+      function liveTags() {
+        var pl = state.radar.players, key = JSON.stringify(state.scoring) + (state.activeLeagueUid || "") + pl.map(function (p) { return (p.loc || "F")[0] + (outLabel(p) ? "x" : ""); }).join("") + state.cloudFeed.week;
+        if (!trends || !window.ChopTools) return {};
+        // Dynasty and keeper leagues hold players for years, so anyone graded Bench Stash or better is never a cut
+        var keeps = state.leagueFormat && (state.leagueFormat.type === "dynasty" || state.leagueFormat.type === "keeper"), V = keeps ? draftValues() : null;
+        if (keeps && !valueEngine && !valueFailed && !valueLoading) { valueLoading = true; loadValues().then(function () { valueLoading = false; if (!isTyping()) renderAll(); }); }
+        key += (V ? "v" : "") + (state.dynasty && state.dynasty.uid === state.activeLeagueUid ? "d" : "");
+        if (tagCache && tagCache.key === key) return tagCache.tags;
+        var tags = {}, f = getDraftFormat("redraft"), S = f.slots, starts = S.QB + S.RB + S.WR + S.TE + S.FLEX + S.SFLEX, bench = f.bench > 0 ? f.bench : 6;
+        var weeks = nextWeeks(), slots = lineupSlots(state.leagueFormat), started = {};
+        weeks.forEach(function (w) {
+          ChopTools.bestLineup(pl.filter(function (p) { return p.loc === "MINE"; }).map(function (p) { return lineupPlayer(p, w); }).filter(function (x) { return x.mean > 0; }), slots).ids.forEach(function (id) { started[id] = true; });
+        });
+        ["QB", "RB", "WR", "TE"].forEach(function (pos) {
+          // Rostered depth: starters, plus half the bench split the way the lineup is
+          var depth = draftDemand(pos, f) * (1 + bench * 0.5 / Math.max(1, starts)), all = pl.filter(function (p) { return p.pos === pos; });
+          var x = all.map(function (p) { return { p: p, rest: restPpg(p), l3: recentPpg(p) }; });
+          x.sort(function (a, b) { return b.rest - a.rest; }).forEach(function (o, i) { o.rank = i + 1; });
+          var y = x.filter(function (o) { return o.l3 !== null; });
+          y.forEach(function (o, i) { o.restTier = Math.ceil((i + 1) / f.teams); });
+          y.slice().sort(function (a, b) { return b.l3 - a.l3; }).forEach(function (o, i) { o.nowTier = Math.ceil((i + 1) / f.teams); });
+          x.forEach(function (o) {
+            var p = o.p, tr = trendOf(p);
+            if (outLabel(p)) return;
+            if (o.nowTier && o.restTier < o.nowTier && o.rest - o.l3 >= TAG.buyGap && o.rank <= depth) {
+              tags[p.id] = { t: "BUY LOW", c: "emerald", why: "Rest of season: about " + o.rest.toFixed(1) + " a game (" + pos + o.restTier + "). Last 3 weeks: " + o.l3.toFixed(1) + " (" + pos + o.nowTier + ")." };
+              return;
+            }
+            if ((p.loc !== "MINE" && p.loc !== "OTHER") || o.rank <= depth || !tr) return;
+            if (keeps && (!V || (V.byKey[p.id] && V.byKey[p.id].grade >= 65))) return;
+            function down(v, min) { return v && v[1] >= min && v[0] <= v[1] * (1 - TAG.drop); }
+            var snap = down(tr.snap, TAG.minSnap), tgt = pos !== "QB" && down(tr.tgt, 5), idle = p.loc === "MINE" && !started[p.id];
+            if (!snap && !tgt && !idle) return;
+            tags[p.id] = { t: "CUT RISK", c: "rose", why: pos + " #" + o.rank + " the rest of the way, and about " + Math.round(depth) + " get rostered." + (snap ? " Snaps " + Math.round(tr.snap[1]) + "% to " + Math.round(tr.snap[0]) + "%." : "")
+              + (tgt ? " Target share " + Math.round(tr.tgt[1]) + "% to " + Math.round(tr.tgt[0]) + "%." : "") + (idle ? " Not in your best lineup in the next " + weeks.length + " week" + (weeks.length === 1 ? "" : "s") + "." : "") };
+          });
+        });
+        tagCache = { key: key, tags: tags };
+        return tags;
+      }
+      function liveTag(id) {
+        var g = liveTags()[id];
+        return g ? ' <span class="badge badge-' + g.c + '" title="' + esc(g.why) + '">' + g.t + "</span>" : "";
+      }
+      /* Draft room tags. rank = the player's place on the value board, before any strategy or chop change. */
+      function draftTag(pick, adp, rank, good, picks) {
+        if (!(adp > 0) || adp >= 999) return "";
+        if (pick - adp >= TAG.draft && good) return '<span class="badge badge-emerald" title="Still here ' + Math.round(pick - adp) + ' picks after his usual spot">VALUE</span>';
+        if (rank - adp >= TAG.draft && pick < rank && adp <= picks) return '<span class="badge badge-rose" title="Usually goes around pick ' + Math.round(adp) + ". By value he ranks #" + rank + ' here">REACH</span>';
+        return "";
+      }
+
       /* ---- Dynasty Grade and 3-Year VORP ---- */
       var valueEngine = null, valueFailed = false, valueCache = null;
       var valueLoading = false;
@@ -3397,7 +3624,7 @@
       function sideItems(team) {
         var lg = state.dynasty.league, V = leagueValues(), names = {};
         lg.teams.forEach(function (t) { names[t.id] = t.name; });
-        var pl = lg.players.filter(function (p) { return p.team === team && V.byKey[p.key]; }).map(function (p) { return { id: "p|" + p.key, html: esc(p.name) + ' <span style="color:#94a3b8;">' + p.pos + "</span>", v: V.byKey[p.key].vorp3, g: V.byKey[p.key].grade, row: V.byKey[p.key] }; });
+        var pl = lg.players.filter(function (p) { return p.team === team && V.byKey[p.key]; }).map(function (p) { return { id: "p|" + p.key, html: esc(p.name) + ' <span style="color:#94a3b8;">' + p.pos + "</span>" + liveTag(p.key), v: V.byKey[p.key].vorp3, g: V.byKey[p.key].grade, row: V.byKey[p.key] }; });
         var pk = (lg.picks || []).filter(function (k) { return k.owner === team; }).map(function (k) { return { id: "k|" + pickId(k), html: pickName(k, names), v: valueEngine.pickValue(V, k.season, k.round) }; });
         return pl.sort(function (a, b) { return b.v - a.v; }).concat(pk);
       }
@@ -4129,6 +4356,7 @@
           }
           renderDraftTab("dynasty");
         }
+        else if (action === "toggle-chop-draft") { state.draft.redraft.chop = !chopDraft("redraft"); renderDraftTab("redraft"); }
         else if (action === "toggle-bye-mode") { state.draft.redraft.byeMode = state.draft.redraft.byeMode === "spread" ? "punt" : "spread"; renderDraftTab("redraft"); }
         else if (action === "draft-player") {
           var ws = state.draft[mode];
@@ -4187,6 +4415,12 @@
         } else if (action === "compare-pick") {
           state.compare[el.getAttribute("data-side")] = el.value;
           renderLineupTab();
+        } else if (action === "set-chop-target") {
+          state.chop.simTarget = el.value;
+          renderChopTab();
+        } else if (action === "set-punt-week") {
+          state.draft.redraft.puntWeek = Number(el.value) || 0;
+          renderDraftTab("redraft");
         } else if (action === "set-draft-slot") {
           var sm = el.getAttribute("data-mode");
           state.draft[sm].slot = Number(el.value) || 1;
@@ -4234,6 +4468,7 @@
           }
           loadDraftPool();
           loadAccuracy();
+          wantTrends();
           renderAll();
           setInterval(function () { if (!document.hidden) loadLiveStatus(false); }, 60 * 1000);
           document.addEventListener("visibilitychange", function () { if (!document.hidden) { loadLiveStatus(false); refreshIfOld(); } });
