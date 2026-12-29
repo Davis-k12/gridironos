@@ -318,7 +318,7 @@
 
     @media (max-width: 1024px) {
       .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .two-col { grid-template-columns: 1fr; }
+      .two-col { grid-template-columns: minmax(0, 1fr); }
     }
     @media (max-width: 640px) {
       .kpi-grid { grid-template-columns: 1fr; }
@@ -1900,7 +1900,7 @@
           + "</div>"
           + '<div class="two-col">'
           + '<div class="stack">'
-          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for details</span></div><div style="padding:8px 14px 0;font-size:11px;color:#94a3b8;">Starters are picked by projected points. The lights are extra information and do not change the picks.</div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right">Low / Projected / High</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
+          + '<div class="card"><div class="card-header"><strong>Optimal Starting Lineup (' + esc(state.leagueName) + ')</strong><span class="mono" style="font-size:11px;color:#94a3b8;">Click any player for details</span></div><div style="padding:8px 14px 0;font-size:11px;color:#94a3b8;">Starters are picked by projected points. The lights are extra information and do not change the picks.</div><div class="table-wrap"><table><thead><tr><th>Slot</th><th>Player</th><th class="text-right" style="white-space:normal;">Low / Projected / High</th></tr></thead><tbody>' + starterRows + "</tbody></table></div></div>"
           + '<div class="card"><div class="card-header"><strong>Bench (' + benchList.length + ')</strong></div><div class="table-wrap"><table><tbody>' + benchRows + "</tbody></table></div></div>"
           + (playedBench.length ? '<div class="card"><div class="card-header"><strong>' + (week ? "Played On Your Bench (" : "Games Already Started (") + playedBench.length + ')</strong><span class="badge badge-slate">LOCKED</span></div><div class="table-wrap"><table><tbody>' + playedBench.map(function (b) {
               var got = week ? week.points[String(b.p.sleeper_id)] : undefined;
