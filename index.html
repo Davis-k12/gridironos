@@ -820,6 +820,7 @@
         accuracy: null,
         live: { byId: {}, at: 0 },
         myIds: [],
+        myTaxi: null, // my taxi squad's Sleeper ids (dynasty leagues); null = not read yet
         myWeek: null, // who I really started this week, with points (Sleeper)
         compare: { a: null, b: null },
         scoring: loadLS(KEY_SCORING, JSON.parse(JSON.stringify(SCORING_PRESETS.full_ppr))),
@@ -1728,6 +1729,7 @@
         return defs;
       }
 
+      var taxiAskedFor = null;
       function renderLineupTab() {
         var myPlayers = state.radar.players.filter(function (p) { return p.loc === "MINE"; });
 
@@ -1740,6 +1742,15 @@
           return;
         }
 
+        // Dynasty leagues: taxi players can't start until they are promoted, so they get their own list
+        var isDynasty = (state.leagueFormat || {}).type === "dynasty", onTaxi = {}, taxiList = [];
+        if (isDynasty) {
+          var startedIds = (state.myWeek && state.myWeek.week === state.cloudFeed.week && state.myWeek.starters) || [];
+          (state.myTaxi || []).forEach(function (sid) { if (startedIds.indexOf(sid) === -1) onTaxi[sid] = true; });
+          // Leagues synced before this list existed: read it once
+          if (!state.myTaxi && taxiAskedFor !== state.activeLeagueUid) { taxiAskedFor = state.activeLeagueUid; refreshChop(true); }
+        }
+
         // Score all rostered players with Monte Carlo and sort by projected Mean
         var pool = myPlayers.map(function (p) {
           return { p: p, mc: runMonteCarlo(p), v: breakoutOf(p) };
@@ -1749,6 +1760,20 @@
         var sidelined = [];
         var seen = {};
         pool.forEach(function (x) { seen[String(x.p.sleeper_id)] = true; });
+        pool = pool.filter(function (x) {
+          if (!onTaxi[String(x.p.sleeper_id)]) return true;
+          taxiList.push(x);
+          return false;
+        });
+        // Taxi players who are not on this week's radar still belong in the list
+        var taxiUnknown = 0;
+        Object.keys(onTaxi).forEach(function (sid) {
+          if (seen[sid]) return;
+          var l = state.live.byId[sid];
+          if (!l || !l.name) { taxiUnknown++; return; }
+          seen[sid] = true;
+          taxiList.push({ p: { sleeper_id: sid, name: l.name, pos: l.pos, team: l.team, opp: "", injury_status: l.status }, mc: null });
+        });
         pool = pool.filter(function (x) {
           var o = outLabel(x.p);
           if (!o) return true;
@@ -1881,6 +1906,11 @@
               var got = week ? week.points[String(b.p.sleeper_id)] : undefined;
               return '<tr><td><span class="pos-pill pos-' + b.p.pos + '">' + b.p.pos + '</span></td><td><strong style="color:#94a3b8;">' + esc(b.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#64748b;">' + b.p.team + " " + b.p.opp + '</span></td><td class="text-right mono" style="font-size:12px;color:#94a3b8;">' + (got !== undefined && got !== null ? Number(got).toFixed(1) : "—") + "</td></tr>";
             }).join("") + "</tbody></table></div></div>" : "")
+          + (taxiList.length || taxiUnknown ? '<div class="card" id="taxi-card"><div class="card-header"><strong style="color:#c4b5fd;">Taxi (' + (taxiList.length + taxiUnknown) + ')</strong><span style="font-size:11px;color:#94a3b8;">Can\'t start until promoted</span></div><div class="table-wrap"><table><tbody>' + taxiList.map(function (x) {
+              var got = week ? week.points[String(x.p.sleeper_id)] : undefined, had = got !== undefined && got !== null;
+              var right = x.mc && !hasStarted(x.p) && !outLabel(x.p) ? x.mc.floor + " / <strong>" + x.mc.mean + "</strong> / " + x.mc.ceil : had && (!x.mc || hasStarted(x.p)) ? Number(got).toFixed(1) : "—";
+              return "<tr" + (x.p.id ? ' class="clickable" data-action="inspect-player" data-id="' + x.p.id + '"' : "") + '><td><span class="pos-pill pos-' + esc(x.p.pos) + '">' + esc(x.p.pos) + '</span></td><td><strong style="color:#e2e8f0;">' + esc(x.p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + esc(x.p.team) + " " + esc(x.p.opp || "") + '</span> <span class="badge badge-slate">TAXI</span>' + statusBadge(x.p) + '</td><td class="text-right mono" style="font-size:12px;color:#cbd5e1;">' + right + "</td></tr>";
+            }).join("") + (taxiUnknown ? '<tr><td colspan="3" style="color:#64748b;font-size:12px;">' + taxiUnknown + " more without stats this week</td></tr>" : "") + "</tbody></table></div></div>" : "")
           + (sidelined.length ? '<div class="card"><div class="card-header"><strong style="color:#fda4af;">Not Playing (' + sidelined.length + ')</strong></div><div class="table-wrap"><table><tbody>' + sidelined.map(function (x) {
               return '<tr><td><span class="pos-pill pos-' + x.pos + '">' + x.pos + '</span></td><td><strong style="color:#94a3b8;">' + esc(x.name) + '</strong> <span class="mono" style="font-size:11px;color:#64748b;">' + esc(x.team) + (x.why ? " • " + esc(x.why) : "") + '</span></td><td class="text-right"><span class="badge badge-rose">' + x.label + "</span></td></tr>";
             }).join("") + "</tbody></table></div></div>" : "")
@@ -2598,6 +2628,7 @@
           scoring: JSON.parse(JSON.stringify(state.scoring)),
           leagueFormat: state.leagueFormat || null,
           myIds: state.platform === "sleeper" ? state.myIds : [],
+          myTaxi: state.platform === "sleeper" ? state.myTaxi : null,
           chopTeams: state.chop.live ? state.chop.teams : null,
           chopMeta: state.chop.live ? { week: state.chop.week, myTeamId: state.chop.myTeamId, type: state.chop.type, updated: state.chop.updated, mine: state.myWeek } : null,
           locByName: locByName,
@@ -2638,6 +2669,7 @@
         state.isLive = true;
         state.leagueFormat = lg.leagueFormat || null;
         state.myIds = lg.myIds || [];
+        state.myTaxi = lg.myTaxi || null;
         if (lg.sleeperUserId) state.sleeperUserId = lg.sleeperUserId;
         if (lg.scoring) {
           state.scoring = JSON.parse(JSON.stringify(lg.scoring));
@@ -2674,7 +2706,7 @@
           } else {
             state.activeLeagueUid = null;
             try { localStorage.removeItem(KEY_ACTIVE_LEAGUE); localStorage.removeItem(KEY_LEAGUE); } catch (e) {}
-            state.leagueFormat = null; state.myIds = []; state.myWeek = null; state.leagueName = "Guest Demo League";
+            state.leagueFormat = null; state.myIds = []; state.myTaxi = null; state.myWeek = null; state.leagueName = "Guest Demo League";
             state.platform = "demo";
             state.isLive = false;
             state.connLabel = "Connect League";
@@ -2962,6 +2994,8 @@
         return true;
       }
 
+      function taxiIds(roster) { return ((roster && roster.taxi) || []).map(String); }
+
       async function refreshChop(quiet) {
         var active = getActiveLeagueObj();
         if (!active || !active.sleeperLeagueId) return;
@@ -2974,6 +3008,12 @@
             fetchChopWeek(active.sleeperLeagueId)
           ]);
           if (state.activeLeagueUid !== active.uid) return; // switched leagues while loading
+          var myRosterNow = Array.isArray(res[2]) ? res[2].find(isMySleeperRoster) : null;
+          if (myRosterNow) {
+            state.myTaxi = active.myTaxi = taxiIds(myRosterNow);
+            saveLS(KEY_LEAGUES, state.savedLeagues);
+            if (state.activeTab === "roster" && !isTyping()) renderLineupTab();
+          }
           if (!applyChopData(res[0], res[1], res[2], res[3])) throw new Error("no scores returned");
           active.chopTeams = state.chop.teams;
           active.chopMeta = { week: state.chop.week, myTeamId: state.chop.myTeamId, type: state.chop.type, updated: state.chop.updated, mine: state.myWeek };
@@ -3062,6 +3102,7 @@
           });
           var myRoster = rosters.find(isMySleeperRoster);
           state.myIds = (myRoster && myRoster.players) || [];
+          state.myTaxi = taxiIds(myRoster);
           state.leagueName = (lg && lg.name) || "Sleeper League";
           state.leagueFormat = sleeperFormat(lg);
           state.platform = "sleeper";
@@ -3375,7 +3416,7 @@
             state.radar.players.forEach(function (p) { p.loc = byId[p.id] || "FA"; });
             if (!lg) {
               state.leagueName = next.name; state.platform = "custom"; state.isLive = true; state.connLabel = next.name;
-              state.leagueFormat = null; state.myIds = []; state.myWeek = null;
+              state.leagueFormat = null; state.myIds = []; state.myTaxi = null; state.myWeek = null;
               initDemoChop();
             }
             persistLeagueState({ uid: uid, sleeperLeagueId: null, locById: byId });
@@ -3516,7 +3557,7 @@
         state.leagueName = state.espnLeagueName || "ESPN League";
         state.leagueFormat = state.espnFormat || null;
         state.platform = "espn";
-        state.myIds = []; state.myWeek = null;
+        state.myIds = []; state.myTaxi = null; state.myWeek = null;
         initDemoChop();
         state.isLive = true;
         state.connLabel = state.leagueName;
@@ -3649,7 +3690,7 @@
         state.leagueName = m.name;
         state.leagueFormat = m.format;
         state.platform = "mfl";
-        state.myIds = []; state.myWeek = null;
+        state.myIds = []; state.myTaxi = null; state.myWeek = null;
         initDemoChop();
         state.isLive = true;
         state.connLabel = m.name;
@@ -3864,7 +3905,7 @@
           var isDyn = state.scoring.id === "dynasty_sflex_tep";
           state.leagueFormat = { type: isDyn ? "dynasty" : "redraft", teams: fTeams, slots: { QB: 1, RB: 2, WR: 2, TE: 1, FLEX: fFlex, SFLEX: isDyn ? Math.max(1, fSflex) : fSflex } };
           state.platform = "custom";
-          state.myIds = []; state.myWeek = null;
+          state.myIds = []; state.myTaxi = null; state.myWeek = null;
           initDemoChop();
           state.isLive = true;
           state.connLabel = customName;
@@ -3902,7 +3943,7 @@
           state.draftOwner = null;
           state.savedLeagues = [];
           state.activeLeagueUid = null;
-          state.leagueFormat = null; state.myIds = []; state.myWeek = null; state.leagueName = "Guest Demo League";
+          state.leagueFormat = null; state.myIds = []; state.myTaxi = null; state.myWeek = null; state.leagueName = "Guest Demo League";
           state.platform = "demo";
           state.isLive = false;
           state.connLabel = "Connect League";
