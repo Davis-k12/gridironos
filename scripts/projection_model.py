@@ -366,12 +366,8 @@ def start_confidence(z, slope):
     return 1 / (1 + np.exp(-slope * np.abs(z)))
 
 
-def breakout_score(p_boom: np.ndarray) -> np.ndarray:
-    """0-99 score read straight off the boom odds: 68 = flag (35%), 78 = smash (45%)."""
-    return np.round(np.interp(p_boom, [0, 0.08, 0.20, 0.35, 0.45, 0.60, 0.80], [25, 40, 55, 68, 78, 90, 99]), 1)
-
-
-# Lights: a second opinion on the original V3.1 flags. Stars are checked on big-game odds, everyone else on breakout odds.
+# Lights: a second opinion on the breakout engine's calls (breakout_engine.py), from the projection model's own odds.
+# Stars are checked on big-game odds, everyone else on the odds of a solid game that beats his average.
 # Players who aren't stars yet. A season average at or above STAR means everyone already starts him.
 STAR = {"QB": 18.0, "RB": 14.0, "WR": 14.0, "TE": 11.0}
 
@@ -388,9 +384,10 @@ def broke_out(d: pd.DataFrame) -> np.ndarray:
     return ((d["ppr"] >= d["position"].map(SOLID)) & (d["ppr"] > d["ppr_sea"].fillna(0))).to_numpy()
 
 
-def rise_score(odds: np.ndarray) -> np.ndarray:
-    """0-99 breakout score read off the breakout odds: 68 = flag (50%), 78 = smash (60%)."""
-    return np.round(np.interp(odds, [0, 0.10, 0.25, 0.50, 0.60, 0.75, 0.90], [25, 40, 52, 68, 78, 92, 99]), 1)
+def lights(star: np.ndarray, big: np.ndarray, rise: np.ndarray) -> np.ndarray:
+    """green = the second check agrees, yellow = unsure, red = it does not."""
+    g = np.where(star, big >= 0.35, rise >= 0.50); y = np.where(star, big >= 0.26, rise >= 0.375)
+    return np.where(g, "green", np.where(y, "yellow", "red"))
 
 
 def _rise_inputs(d: pd.DataFrame) -> np.ndarray:
@@ -441,33 +438,27 @@ def project_week(table: pd.DataFrame, recipe: Dict[str, Any], cal: Dict[str, Any
     up["p_solid"] = np.maximum(up["p_solid"], up["p_boom"])
     q = ranges(up, cal)
     up["pts_at"] = [np.round(r, 1).tolist() for r in q]
-    up["score"] = breakout_score(up["p_boom"].to_numpy())
     return up
 
 
 # ---------------------------------------------------------------- accuracy report
 
 def summarize(rows: pd.DataFrame, slope: float) -> List[Dict[str, Any]]:
-    """Weekly report card. Needs: week, position, ppr, proj, lo, hi, score, solid, sd, ppr_sea (season average going in)."""
+    """How the projections did each week. Needs: week, position, ppr, proj, lo, hi, solid, sd, ppr_sea (season average going in).
+    Breakout calls are graded in breakout_engine.report()."""
     out = []
     d = rows.copy()
-    bar = d["position"].map(BOOM); solid_bar = d["position"].map(SOLID)
-    d["hit_boom"] = d["ppr"] >= bar; d["hit_solid"] = d["ppr"] >= solid_bar
+    d["hit_solid"] = d["ppr"] >= d["position"].map(SOLID)
     d["inside"] = (d["ppr"] >= d["lo"] - 0.05) & (d["ppr"] <= d["hi"] + 0.05)
     d["season"] = d.get("season", 0)
     for wk, g in d.groupby("week"):
-        # Breakout flags are the original V3.1 score. Backtest rows have no V3.1 score; those weeks come from data/v31_backtest.json
-        v31 = g["v31"].fillna(0) if "v31" in g else pd.Series(0.0, index=g.index)
-        flag, smash, solid = g[v31 >= 68], g[v31 >= 78], g[g["solid"] >= 0.70]
+        solid = g[g["solid"] >= 0.70]
         z, win = pair_table(g)
         right, conf = (z > 0) == win, start_confidence(z, slope)
         avg = g[g["ppr_sea"].notna()]
         row = {
-            "week": int(wk), "players": int(len(g)),
-            "flags": int(len(flag)), "flag_hits": int(flag["hit_boom"].sum()),
-            "smash": int(len(smash)), "smash_hits": int(smash["hit_boom"].sum()),
-            "solid": int(len(solid)), "solid_hits": int(solid["hit_solid"].sum()),
-            "booms": int(g["hit_boom"].sum()), "in_range": int(g["inside"].sum()),
+            "week": int(wk), "projected": int(len(g)),
+            "solid": int(len(solid)), "solid_hits": int(solid["hit_solid"].sum()), "in_range": int(g["inside"].sum()),
             "miss_sum": round(float((avg["proj"] - avg["ppr"]).abs().sum()), 1),
             "avg_miss_sum": round(float((avg["ppr_sea"] - avg["ppr"]).abs().sum()), 1), "miss_n": int(len(avg)),
             "pairs": int(len(z)), "pairs_right": int(right.sum()),
@@ -487,7 +478,6 @@ def calibrated(hist: pd.DataFrame, cal: Dict[str, Any]) -> pd.DataFrame:
             m = h["position"] == p
             h.loc[m, "c_" + n] = apply_blend(h.loc[m, "p_" + n].to_numpy(), h.loc[m, "s_" + n].to_numpy(), cal[n][p])
     h["solid"] = np.maximum(h["c_solid"], h["c_boom"])
-    h["score"] = breakout_score(h["c_boom"].to_numpy())
     return h
 
 
@@ -512,8 +502,7 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
     res = project_week(table, recipe, cal)
     res["c_boom"], res["c_solid"] = res["p_boom"], res["p_solid"]
     res["star"] = is_star(res)
-    rise = rise_score(rise_odds(res, fit_rise(calibrated(hist, cal))))
-    res["check"] = np.where(res["star"], res["score"], rise)
+    res["light"] = lights(res["star"].to_numpy(bool), res["c_boom"].to_numpy(), rise_odds(res, fit_rise(calibrated(hist, cal))))
     res = res.set_index("player_id")
     for p in players:
         r = res.loc[p["id"]]
@@ -521,14 +510,16 @@ def run_for_radar(players: List[Dict[str, Any]], season: int, week: int, recipe:
         p["raw"] = {**{k: 0.0 for k in STATS}, **{k: p["raw"].get(k, 0.0) for k in ("p40", "r40", "c40", "fm")}, **r["line"]}
         p["model"] = {
             "proj": round(float(r["proj"]), 1), "q": q, "lo": q[0], "hi": q[-1], "sd": round(float(spread(np.array([q]))[0]), 2),
-            "boom": round(float(r["p_boom"]), 3), "solid": round(float(r["p_solid"]), 3), "score": float(r["score"]),
-            "check": round(float(r["check"]), 1), "star": bool(r["star"]),  # light: 68+ green, 60-67 yellow, under 60 red
+            "solid": round(float(r["p_solid"]), 3), "light": str(r["light"]),
             "avg": None if pd.isna(r["ppr_sea"]) else round(float(r["ppr_sea"]), 1),
         }
     prior, now = hist[hist["season"] < season], hist[hist["season"] == season]
-    backtest = []
+    backtest, past_lights = [], {}
     if len(now):
         # Grade this season with settings learned only from earlier seasons
         cal_prior = fit_calibration(prior)
-        backtest = summarize(calibrated(now, cal_prior), cal_prior["startsit"])
-    return {"startsit_slope": round(cal["startsit"], 4), "backtest": backtest, "trained_games": int(len(usable(table)))}
+        c = calibrated(now, cal_prior)
+        backtest = summarize(c, cal_prior["startsit"])
+        l = lights(is_star(c), c["c_boom"].to_numpy(), rise_odds(c, fit_rise(calibrated(prior, cal_prior))))
+        past_lights = {(int(w), str(i)): str(x) for w, i, x in zip(c["week"], c["player_id"], l)}
+    return {"startsit_slope": round(cal["startsit"], 4), "backtest": backtest, "lights": past_lights, "trained_games": int(len(usable(table)))}
