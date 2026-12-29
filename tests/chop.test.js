@@ -31,5 +31,12 @@ t("four bids climb, land in their win ranges, and danger bids more", () => {
   A.deepStrictEqual(["safe", "even", "danger"].map(m => C.bidTiers(rivals, 700, 5, m, false).pick), [0, 1, 2]); A.strictEqual(C.bidTiers(rivals, 700, 5, "danger", true).pick, 3);
 });
 t("a small budget never bids more than it has, and says so honestly", () => { const l = C.bidTiers([500, 400, 300], 40, 5, "danger").list; A.ok(l.every(x => x.bid <= 40)); A.ok(l[3].win < .3); });
+t("short on FAAB: bids step down to $1, $3, $5, $7 and say so", () => {
+  const l = C.bidTiers([900, 689, 658, 400], 7, 3, "even").list; A.deepStrictEqual(l.map(x => x.bid), [1, 3, 5, 7]); A.ok(l.every(x => x.over) && l.every((x, i) => !i || x.win > l[i - 1].win));
+  A.deepStrictEqual(C.bidTiers([610, 380, 460], 450, 3, "even").list.map(x => x.over), [false, false, false, true]);
+});
+t("rivals nearly broke: bids step up by a dollar, and useless tiers are left out", () => {
+  A.deepStrictEqual(C.bidTiers([3, 1, 0], 500, 3, "even").list.map(x => x.bid), [1, 2, 3, 4]); A.deepStrictEqual(C.bidTiers([2, 1], 500, 3, "even").list.map(x => x.name), ["Minimum", "Competitive", "All-In"]); A.strictEqual(C.bidTiers([0, 0], 500, 3, "even").list.length, 1);
+});
 t("no hard-coded player tags are left", () => { const h = fs.readFileSync(path.join(R, "index.html"), "utf8"); A.ok(!/fpoe: -?\d|CUT_RISK|INSULATED/.test(h)); });
-console.log(n + " of 11 passed");
+console.log(n + " of 13 passed");

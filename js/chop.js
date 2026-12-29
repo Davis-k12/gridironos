@@ -101,16 +101,27 @@
     // Passing a rival's whole budget makes the odds jump, so take whichever side lands closer
     return lo > 1 && aim - winChance(lo - 1, rivals, edge) < winChance(lo, rivals, edge) - aim ? lo - 1 : lo;
   }
-  /* Four bids, cheapest first, with the real chance each one wins. pick = the one that fits this week. */
+  /* Up to four bids, cheapest first, with the real chance each one wins. pick = the one that fits this week.
+     goal = what the tier should cost. over = that is more than I hold, so the bid is stepped down to fit.
+     Tiers never repeat: a dollar amount or a chance that would come out the same as the tier below is left out. */
   function bidTiers(rivals, mine, edge, mood, last) {
-    var F = TUNE.faab, richest = Math.max.apply(null, [0].concat(rivals)), aims = F.aim[mood] || F.aim.even;
-    var list = F.tiers.map(function (t, i) {
-      var bid = i < 3 ? bidFor(aims[i], rivals, edge, mine) : Math.min(mine, richest + 1);
-      return { id: t[0], name: t[1], bid: bid, win: Math.min(0.99, winChance(bid, rivals, edge)) };
+    var F = TUNE.faab, richest = Math.max.apply(null, [0].concat(rivals)), aims = F.aim[mood] || F.aim.even, all = richest + 1;
+    var goal = aims.map(function (a) { return bidFor(a, rivals, edge, all); }).concat(all), top = Math.min(mine, all), bid = [0, 0, 0, top], fits = 0, i;
+    // Tiers I can afford keep their price. The rest are spread evenly between those and everything I can usefully bid.
+    while (fits < 3 && goal[fits] < top) fits++;
+    for (i = 0; i < 3; i++) bid[i] = i < fits ? goal[i] : Math.floor((fits ? goal[fits - 1] : 0) + (top - (fits ? goal[fits - 1] : 0)) * (i - fits + 1) / (4 - fits));
+    for (i = 0; i < 3; i++) bid[i] = Math.max(bid[i], i ? bid[i - 1] + 1 : 1);          // step up a dollar at a time when rivals are nearly broke
+    for (i = 2; i >= 0; i--) bid[i] = Math.min(bid[i], Math.max(1, bid[i + 1] - 1));     // and never past the tier above
+    var list = [];
+    F.tiers.forEach(function (t, k) {
+      var x = { id: t[0], name: t[1], bid: bid[k], goal: goal[k], over: goal[k] > mine, win: bid[k] > richest ? 0.99 : Math.min(0.985, winChance(bid[k], rivals, edge)) }, prev = list[list.length - 1];
+      if (x.bid >= 1 && (!prev || (x.bid > prev.bid && x.win > prev.win))) list.push(x);
     });
+    // Fewer than four useful bids: keep the names in order and call the top one All-In
+    if (list.length > 1 && list.length < 4) list.forEach(function (x, k) { var n = F.tiers[k === list.length - 1 ? 3 : k]; x.id = n[0]; x.name = n[1]; });
     var pick = mood === "danger" ? (last && edge >= 3 ? 3 : 2) : mood === "safe" ? 0 : 1;
     if (edge <= 0) pick = Math.max(0, pick - 1);   // no upgrade over what is already out there
-    return { list: list, pick: pick };
+    return { list: list, pick: Math.min(pick, list.length - 1) };
   }
 
   window.ChopTools = { TUNE: TUNE, swing: swing, draftAdjust: draftAdjust, puntAdjust: puntAdjust, bestLineup: bestLineup, lowest: lowest, beatAverage: beatAverage, standing: standing, winChance: winChance, bidTiers: bidTiers };

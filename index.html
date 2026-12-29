@@ -2383,10 +2383,11 @@
         var targetsHtml = targets.map(function (x) {
           var B = myFaab > 0 && window.ChopTools ? ChopTools.bidTiers(rivals, myFaab, x.edge, mood, last) : null;
           return '<div class="kpi-box chop-target"><div class="row-between"><span><strong>' + esc(x.p.name) + " (" + x.p.pos + ", " + x.p.team + ")</strong>" + liveTag(x.p.id) + '</span><span class="badge badge-emerald">' + x.mc.mean + " PROJ</span></div>"
-            + (B ? '<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:8px;text-align:center;">' + B.list.map(function (b, i) {
+            + (B ? '<div style="display:grid;grid-template-columns:repeat(' + B.list.length + ',minmax(0,1fr));gap:4px;margin-top:8px;text-align:center;">' + B.list.map(function (b, i) {
                 var on = i === B.pick;
-                return '<div class="bid-tier" style="padding:5px 1px;border-radius:7px;border:1px solid ' + (on ? "#34d399" : "transparent") + ';"><div style="font-size:9.5px;color:#94a3b8;">' + b.name + '</div><div class="mono" style="font-weight:800;' + (on ? "color:#34d399;" : "") + '">$' + b.bid + '</div><div class="mono" style="font-size:10px;color:#94a3b8;">' + pc(b.win) + "</div></div>";
+                return '<div class="bid-tier" style="padding:5px 1px;border-radius:7px;border:1px solid ' + (on ? "#34d399" : "transparent") + ';"><div style="font-size:9.5px;color:#94a3b8;">' + b.name + '</div><div class="mono" style="font-weight:800;' + (on ? "color:#34d399;" : "") + '">$' + b.bid + '</div><div class="mono" style="font-size:10px;color:#94a3b8;">' + pc(b.win) + "</div>" + (b.over ? '<div class="bid-over" title="This tier should cost $' + b.goal + ". You have $" + myFaab + '" style="font-size:8.5px;font-weight:800;color:#fbbf24;white-space:nowrap;">' + (b.id === "lock" ? "MAXED" : "OVER BUDGET") + "</div>" : "") + "</div>";
               }).join("") + "</div>" : "")
+            + (B && B.list.some(function (b) { return b.over; }) ? '<div class="kpi-sub" style="margin-top:4px;">Yellow tiers cost more than you have, so their bids and chances are lowered to fit.' + (B.list[B.list.length - 1].win - B.list[0].win < 0.02 ? " At this budget a bigger bid barely changes your odds." : "") + "</div>" : "")
             + "</div>";
         }).join("") || '<div style="font-size:12px;color:#94a3b8;">No unowned players with a projection this week.</div>';
         var moodText = !risk ? (ch.live && meAlive && others.length ? "Refresh scores to load every roster, then bids will follow your risk." : "")

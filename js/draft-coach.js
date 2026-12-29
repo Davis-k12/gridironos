@@ -9,7 +9,9 @@
     redraft: { starter: 1.45, flex: 1.15, late: 0.6, bench: { QB: [0.25], TE: [0.3], RB: [0.85, 0.75, 0.65, 0.5, 0.35], WR: [0.85, 0.75, 0.65, 0.5, 0.35] }, over: 0.03 },
     dynasty: { starter: 1.5, flex: 1.08, late: 0.3, bench: { QB: [0.6, 0.35], TE: [0.55, 0.3], RB: [0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5], WR: [0.95, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5] }, over: 0.03 },
     superflexQbBench: { redraft: [0.7, 0.2], dynasty: [0.9, 0.55] },
-    superflexQb: { redraft: 1.25, dynasty: 1.06 },  // extra pull toward an unfilled QB or superflex spot, because waivers have no starting QBs there
+// Superflex: pull toward an unfilled QB or superflex spot, by how many QBs I have. It jumps once a round arrives without one,
+    // because rivals take 2 each and waivers have no starting QBs. Same in every league size.
+    superflexQb: { early: { redraft: 1.25, dynasty: 1.06 }, due: [2, 5], late: [3, 1.6] },
     floor: 20,          // what a player exactly at replacement level is worth
     fade: 25,           // points below replacement over which ADP takes over
     adpShare: 0.6,      // most that ADP can count for once a player is below replacement
@@ -52,7 +54,7 @@
         var direct = n < own || (p === "QB" && superflex && n < own + (f.slots.SFLEX || 0));
         o.fills = n < own ? p : p === "QB" ? "SUPERFLEX" : openFlex(roster, p, slots) ? "FLEX" : "SUPERFLEX";
         o.mult = (direct ? T.starter : o.fills === "FLEX" ? T.flex : 1) + T.late * progress * (direct ? 1 : 0.4);
-        if (p === "QB" && superflex) o.mult *= TUNE.superflexQb[mode];
+        if (p === "QB" && superflex) o.mult *= TUNE.superflexQb.early[mode] * (n < 2 && roster.length + 1 >= TUNE.superflexQb.due[n] ? TUNE.superflexQb.late[n] : 1);
         o.need = direct ? 1 : 0.7;
         // A third tight end is not a flex plan (dynasty rosters can carry one more)
         if (p === "TE" && n >= own + 1 + (mode === "dynasty" ? 1 : 0)) { o.fills = null; o.mult = T.over; o.full = true; o.need = 0; }
