@@ -1582,7 +1582,8 @@
           + '<button type="button" class="btn btn-xs btn-cyan" data-action="export-csv">Export Locked Predictions CSV</button>'
           + "</div></div></div>"
 
-          + (hasLights ? '<div class="card card-pad stack" id="lights-card" style="gap:8px;"><div class="row" id="light-filters"><span class="kpi-label">Lights:</span>' + lightHtml + "</div>"
+          // Breakout Year is a season-long badge, so the weekly lights don't apply to it
+          + (hasLights && !yearView ? '<div class="card card-pad stack" id="lights-card" style="gap:8px;"><div class="row" id="light-filters"><span class="kpi-label">Lights:</span>' + lightHtml + "</div>"
             + '<div style="font-size:12px;color:#cbd5e1;line-height:1.55;">A light is a second check on each call.' + lightRecord() + "</div></div>" : "")
           + '<div class="card"><div class="table-wrap"><table><thead><tr>'
           + "<th>Player / Location / Matchup</th>"
@@ -2420,10 +2421,10 @@
             + '<div class="kpi-box"><div class="kpi-label">Everyone Badged</div><div class="kpi-val" style="color:#34d399;">' + pct(Y.badged_hits, Y.badged) + '</div><div class="kpi-sub">' + Y.badged_hits + " of " + Y.badged + ', including ones added in season</div></div>'
             + '<div class="kpi-box"><div class="kpi-label">Graduated</div><div class="kpi-val" style="color:#34d399;">' + Y.graduated + '</div><div class="kpi-sub">had a 4-game star stretch</div></div></div>'
             + '<div style="font-size:12px;color:#94a3b8;">A breakout year = his first season averaging QB 17+, RB/WR 13+, TE 10+ over 8 or more games.</div>'
-            + '<div class="table-wrap"><table><thead><tr><th>Player</th><th>Picked</th><th class="text-right">Points a game</th><th class="text-right">Result</th></tr></thead><tbody>'
+            + '<div class="table-wrap"><table><thead><tr><th style="padding-left:6px;">Player</th><th class="text-right" style="padding-left:4px;padding-right:4px;">PPG</th><th class="text-right" style="padding-right:6px;">Result</th></tr></thead><tbody>'
             + rows.map(function (x) {
-              return '<tr><td><span class="pos-pill pos-' + x.pos + '">' + x.pos + "</span> <strong>" + esc(x.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + x.team + "</span></td><td>" + (x.pre ? "Preseason" : "In season") + '</td><td class="text-right mono">' + (x.games ? x.ppg.toFixed(1) + ' <span style="color:#64748b;font-size:10px;">in ' + x.games + "</span>" : "—") + '</td><td class="text-right">'
-                + (x.hit ? '<span class="badge badge-emerald">BREAKOUT YEAR</span>' : "") + (x.grad ? ' <span class="badge badge-slate">Graduated Week ' + x.grad + "</span>" : x.hit ? "" : '<span style="color:#64748b;font-size:11px;">No</span>') + "</td></tr>";
+              var res = (x.hit ? '<span class="badge badge-emerald">BREAKOUT YEAR</span>' : "") + (x.grad ? '<span class="badge badge-slate">Graduated Wk ' + x.grad + "</span>" : x.hit ? "" : '<span style="color:#64748b;font-size:11px;">No</span>');
+              return '<tr><td style="padding-left:6px;"><strong>' + esc(x.name) + '</strong><div class="mono" style="font-size:10px;color:#94a3b8;">' + x.pos + " • " + x.team + " • " + (x.pre ? "Preseason" : "In season") + '</div></td><td class="text-right mono" style="padding-left:4px;padding-right:4px;">' + (x.games ? x.ppg.toFixed(1) + '<div style="color:#64748b;font-size:10px;">in ' + x.games + "</div>" : "—") + '</td><td class="text-right" style="padding-right:6px;"><div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">' + res + "</div></td></tr>";
             }).join("") + "</tbody></table></div></div></div>";
         }
         view.innerHTML = '<div class="stack">'
