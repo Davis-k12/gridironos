@@ -6,5 +6,113 @@
   "tree_weight": 0.5,
   "half_life_seasons": 0
  },
- "log": []
+ "log": [
+  {
+   "through": 202616,
+   "promoted": false,
+   "recipe": {
+    "trees": 220,
+    "leaves": 15,
+    "min_child": 60,
+    "tree_weight": 0.5,
+    "half_life_seasons": 0
+   },
+   "current_miss": [
+    5.568,
+    5.736
+   ],
+   "current_startsit": [
+    66.2,
+    66.9
+   ],
+   "gain_pct": 0.0,
+   "tried": [
+    {
+     "recipe": {
+      "trees": 220,
+      "leaves": 15,
+      "min_child": 60,
+      "tree_weight": 0.35,
+      "half_life_seasons": 0
+     },
+     "miss": [
+      5.564,
+      5.749
+     ],
+     "beats_current": false
+    },
+    {
+     "recipe": {
+      "trees": 220,
+      "leaves": 15,
+      "min_child": 60,
+      "tree_weight": 0.65,
+      "half_life_seasons": 0
+     },
+     "miss": [
+      5.575,
+      5.725
+     ],
+     "beats_current": false
+    },
+    {
+     "recipe": {
+      "trees": 220,
+      "leaves": 15,
+      "min_child": 60,
+      "tree_weight": 0.5,
+      "half_life_seasons": 3
+     },
+     "miss": [
+      5.572,
+      5.738
+     ],
+     "beats_current": false
+    },
+    {
+     "recipe": {
+      "trees": 220,
+      "leaves": 15,
+      "min_child": 60,
+      "tree_weight": 0.5,
+      "half_life_seasons": 1.5
+     },
+     "miss": [
+      5.584,
+      5.75
+     ],
+     "beats_current": false
+    },
+    {
+     "recipe": {
+      "trees": 350,
+      "leaves": 8,
+      "min_child": 60,
+      "tree_weight": 0.5,
+      "half_life_seasons": 0
+     },
+     "miss": [
+      5.574,
+      5.741
+     ],
+     "beats_current": false
+    },
+    {
+     "recipe": {
+      "trees": 140,
+      "leaves": 15,
+      "min_child": 60,
+      "tree_weight": 0.5,
+      "half_life_seasons": 0
+     },
+     "miss": [
+      5.565,
+      5.743
+     ],
+     "beats_current": false
+    }
+   ],
+   "tested_utc": "2026-12-29T19:56:45.149192+00:00"
+  }
+ ]
 }
