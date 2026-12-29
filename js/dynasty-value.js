@@ -41,10 +41,22 @@
       return Math.max(C.AGE_FLOOR, 1 - a[2] * Math.max(0, a[0] - age) - a[3] * Math.max(0, age - a[1]));
     }
     function draftScore(p) { return p && p < 260 ? 100 * Math.exp(-(p - 1) / 60) : 3; }
+    // Who fills the flex spots. TE premium scoring moves some of the share to tight ends.
+    function flexMix(sc) {
+      var steps = C.FLEX_TE_PREMIUM || [[0, 0.1], [1, 0.1]], x = clip((Number((sc || {}).te_rec_bonus) || 0) + (Number((sc || {}).te_fd_bonus) || 0) / 2, 0, steps[steps.length - 1][0]);
+      var i = 1; while (x > steps[i][0]) i++;
+      var a = steps[i - 1], b = steps[i], extra = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]) - steps[0][1], out = {};
+      Object.keys(C.FLEX_MIX).forEach(function (s) {
+        var mix = C.FLEX_MIX[s], te = mix.TE || 0, add = te && s !== "SUPER_FLEX" ? extra : 0;
+        out[s] = {};
+        Object.keys(mix).forEach(function (p) { out[s][p] = p === "TE" ? te + add : mix[p] * (1 - te - add) / (1 - te); });
+      });
+      return out;
+    }
     function demand(lg) {
-      var st = {}, out = {};
+      var st = {}, out = {}, mix = flexMix(lg.scoring);
       POS.forEach(function (p) { st[p] = Number(lg.starters[p]) || 0; });
-      Object.keys(C.FLEX_MIX).forEach(function (s) { Object.keys(C.FLEX_MIX[s]).forEach(function (p) { st[p] += (lg.starters[s] || 0) * C.FLEX_MIX[s][p]; }); });
+      Object.keys(mix).forEach(function (s) { Object.keys(mix[s]).forEach(function (p) { st[p] += (lg.starters[s] || 0) * mix[s][p]; }); });
       var total = sum(POS.map(function (p) { return st[p]; }));
       POS.forEach(function (p) { out[p] = { start: lg.teams * st[p], roster: lg.teams * st[p] * (1 + lg.bench * C.BENCH_HELD / total) }; });
       var twoQb = lg.starters.SUPER_FLEX > 0 || lg.starters.QB > 1;
@@ -313,7 +325,7 @@
       return out;
     }
 
-    return { season: NOW, updated: file.updated_utc, weights: C.WEIGHTS, valueLeague: valueLeague, pickValue: pickValue, trade: trade, diagnose: diagnose, findTrades: findTrades };
+    return { season: NOW, updated: file.updated_utc, weights: C.WEIGHTS, valueLeague: valueLeague, demand: demand, pickValue: pickValue, trade: trade, diagnose: diagnose, findTrades: findTrades };
   }
   window.DynastyValue = { open: open };
 })();

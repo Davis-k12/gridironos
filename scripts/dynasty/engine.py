@@ -29,10 +29,23 @@ def draft_score(pick):
     return 100 * math.exp(-(pick - 1) / 60) if pick and pick < 260 else 3.0
 
 
+def flex_mix(scoring):
+    """Who fills the flex spots in this league. TE premium scoring moves some of the share to tight ends."""
+    s, steps = scoring or {}, C.FLEX_TE_PREMIUM
+    x = min(max((s.get("te_rec_bonus") or 0) + (s.get("te_fd_bonus") or 0) / 2, 0), steps[-1][0])
+    extra = next(a + (b - a) * (x - x0) / (x1 - x0) for (x0, a), (x1, b) in zip(steps, steps[1:]) if x <= x1) - steps[0][1]
+    out = {}
+    for slot, mix in C.FLEX_MIX.items():
+        te = mix.get("TE", 0)
+        add = extra if te and slot != "SUPER_FLEX" else 0
+        out[slot] = {p: v + add if p == "TE" else v * (1 - te - add) / (1 - te) for p, v in mix.items()}
+    return out
+
+
 def demand(lg):
     """How many players at each position the league starts, and how many it keeps off waivers."""
     st = {p: float(lg["starters"].get(p, 0)) for p in C.POS}
-    for slot, mix in C.FLEX_MIX.items():
+    for slot, mix in flex_mix(lg.get("scoring")).items():
         for p, s in mix.items():
             st[p] += lg["starters"].get(slot, 0) * s
     t, total = lg["teams"], sum(st.values())

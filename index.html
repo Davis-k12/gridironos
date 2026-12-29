@@ -623,6 +623,8 @@
   <script src="./js/dynasty-import.js"></script>
   <script src="./js/dynasty-value.js"></script>
   <script src="./js/draft-coach.js"></script>
+  <script src="./js/dynasty-draft.js"></script>
+    <script src="./js/dynasty-draft.js"></script>
   <script>
     (function () {
       "use strict";
@@ -752,26 +754,26 @@
          3. DRAFT ROOM POOL (20 CORE PLAYERS — REDRAFT & DYNASTY)
          ======================================================================= */
       var BASE_DRAFT_POOL = [
-        { id: "chase", name: "Ja'Marr Chase", pos: "WR", team: "CIN", age: 26, adpR: 1.4, adpD: 2.8, dynVal: 9820, fpoe: 1.2, risk: "INSULATED", rawS: { re: 112, rcy: 1520, rct: 12.5 } },
-        { id: "bijan", name: "Bijan Robinson", pos: "RB", team: "ATL", age: 24, adpR: 1.8, adpD: 3.4, dynVal: 9680, fpoe: 0.8, risk: "INSULATED", rawS: { ra: 290, ry: 1420, rtd: 11, re: 62, rcy: 490, rct: 3 } },
-        { id: "gibbs", name: "Jahmyr Gibbs", pos: "RB", team: "DET", age: 24, adpR: 2.3, adpD: 3.9, dynVal: 9590, fpoe: 2.1, risk: "INSULATED", rawS: { ra: 255, ry: 1340, rtd: 12, re: 64, rcy: 510, rct: 3.5 } },
-        { id: "jsn", name: "Jaxon Smith-Njigba", pos: "WR", team: "SEA", age: 24, adpR: 3.2, adpD: 4.1, dynVal: 9650, fpoe: 0.4, risk: "INSULATED", rawS: { re: 108, rcy: 1390, rct: 10 } },
-        { id: "puka", name: "Puka Nacua", pos: "WR", team: "LAR", age: 25, adpR: 4.1, adpD: 5.2, dynVal: 9420, fpoe: -0.6, risk: "INSULATED", rawS: { re: 114, rcy: 1440, rct: 9.5 } },
-        { id: "jj", name: "Justin Jefferson", pos: "WR", team: "MIN", age: 27, adpR: 4.9, adpD: 7.4, dynVal: 8920, fpoe: -2.1, risk: "INSULATED", rawS: { re: 104, rcy: 1480, rct: 10 } },
-        { id: "cmc", name: "Christian McCaffrey", pos: "RB", team: "SF", age: 30, adpR: 5.1, adpD: 35.8, dynVal: 5420, fpoe: -0.4, risk: "CUT_RISK", rawS: { ra: 260, ry: 1180, rtd: 10, re: 68, rcy: 540, rct: 3.5 } },
-        { id: "lamb", name: "CeeDee Lamb", pos: "WR", team: "DAL", age: 27, adpR: 6.4, adpD: 11.2, dynVal: 8480, fpoe: -1.8, risk: "INSULATED", rawS: { re: 106, rcy: 1360, rct: 9.5 } },
-        { id: "jeanty", name: "Ashton Jeanty", pos: "RB", team: "LV", age: 23, adpR: 7.4, adpD: 6.1, dynVal: 9280, fpoe: -0.9, risk: "INSULATED", rawS: { ra: 285, ry: 1320, rtd: 10.5, re: 44, rcy: 340, rct: 2 } },
-        { id: "nabers", name: "Malik Nabers", pos: "WR", team: "NYG", age: 23, adpR: 8.2, adpD: 4.9, dynVal: 9540, fpoe: -2.4, risk: "INSULATED", rawS: { re: 108, rcy: 1340, rct: 9 } },
-        { id: "bowers", name: "Brock Bowers", pos: "TE", team: "LV", age: 24, adpR: 10.4, adpD: 5.8, dynVal: 9360, fpoe: 0.4, risk: "INSULATED", rawS: { re: 104, rcy: 1160, rct: 8.5 } },
-        { id: "mcbride", name: "Trey McBride", pos: "TE", team: "ARI", age: 27, adpR: 12.1, adpD: 8.8, dynVal: 8780, fpoe: -1.8, risk: "INSULATED", rawS: { re: 102, rcy: 1110, rct: 7.5 } },
-        { id: "allen", name: "Josh Allen", pos: "QB", team: "BUF", age: 30, adpR: 14.8, adpD: 1.2, dynVal: 9920, fpoe: 1.4, risk: "INSULATED", rawS: { py: 4250, ptd: 32, pi: 10, ry: 560, rtd: 9 } },
-        { id: "daniels", name: "Jayden Daniels", pos: "QB", team: "WAS", age: 26, adpR: 18.4, adpD: 1.6, dynVal: 9860, fpoe: 0.9, risk: "INSULATED", rawS: { py: 3900, ptd: 27, pi: 9, ry: 740, rtd: 6 } },
-        { id: "hampton", name: "Omarion Hampton", pos: "RB", team: "LAC", age: 23, adpR: 18.1, adpD: 13.2, dynVal: 8340, fpoe: -2.0, risk: "INSULATED", rawS: { ra: 250, ry: 1140, rtd: 9.5, re: 38, rcy: 290, rct: 1.5 } },
-        { id: "henry", name: "Derrick Henry", pos: "RB", team: "BAL", age: 32, adpR: 19.2, adpD: 40.5, dynVal: 3680, fpoe: 2.2, risk: "CUT_RISK", rawS: { ra: 285, ry: 1320, rtd: 13, re: 18, rcy: 130, rct: 0.5 } },
-        { id: "burrow", name: "Joe Burrow", pos: "QB", team: "CIN", age: 30, adpR: 21.5, adpD: 8.2, dynVal: 8890, fpoe: 0.6, risk: "INSULATED", rawS: { py: 4650, ptd: 36, pi: 10, ry: 160, rtd: 1.5 } },
-        { id: "pickens", name: "George Pickens", pos: "WR", team: "DAL", age: 25, adpR: 24.2, adpD: 20.4, dynVal: 7340, fpoe: -2.2, risk: "SAFE", rawS: { re: 84, rcy: 1220, rct: 8.5 } },
-        { id: "laporta", name: "Sam LaPorta", pos: "TE", team: "DET", age: 25, adpR: 26.4, adpD: 17.8, dynVal: 7740, fpoe: -1.6, risk: "INSULATED", rawS: { re: 78, rcy: 880, rct: 7.5 } },
-        { id: "kittle", name: "George Kittle", pos: "TE", team: "SF", age: 33, adpR: 23.9, adpD: 39.2, dynVal: 4120, fpoe: 2.4, risk: "CUT_RISK", rawS: { re: 74, rcy: 960, rct: 7 } }
+        { id: "chase", name: "Ja'Marr Chase", pos: "WR", team: "CIN", age: 26, adpR: 1.4, adpD: 2.8, fpoe: 1.2, risk: "INSULATED", rawS: { re: 112, rcy: 1520, rct: 12.5 } },
+        { id: "bijan", name: "Bijan Robinson", pos: "RB", team: "ATL", age: 24, adpR: 1.8, adpD: 3.4, fpoe: 0.8, risk: "INSULATED", rawS: { ra: 290, ry: 1420, rtd: 11, re: 62, rcy: 490, rct: 3 } },
+        { id: "gibbs", name: "Jahmyr Gibbs", pos: "RB", team: "DET", age: 24, adpR: 2.3, adpD: 3.9, fpoe: 2.1, risk: "INSULATED", rawS: { ra: 255, ry: 1340, rtd: 12, re: 64, rcy: 510, rct: 3.5 } },
+        { id: "jsn", name: "Jaxon Smith-Njigba", pos: "WR", team: "SEA", age: 24, adpR: 3.2, adpD: 4.1, fpoe: 0.4, risk: "INSULATED", rawS: { re: 108, rcy: 1390, rct: 10 } },
+        { id: "puka", name: "Puka Nacua", pos: "WR", team: "LAR", age: 25, adpR: 4.1, adpD: 5.2, fpoe: -0.6, risk: "INSULATED", rawS: { re: 114, rcy: 1440, rct: 9.5 } },
+        { id: "jj", name: "Justin Jefferson", pos: "WR", team: "MIN", age: 27, adpR: 4.9, adpD: 7.4, fpoe: -2.1, risk: "INSULATED", rawS: { re: 104, rcy: 1480, rct: 10 } },
+        { id: "cmc", name: "Christian McCaffrey", pos: "RB", team: "SF", age: 30, adpR: 5.1, adpD: 35.8, fpoe: -0.4, risk: "CUT_RISK", rawS: { ra: 260, ry: 1180, rtd: 10, re: 68, rcy: 540, rct: 3.5 } },
+        { id: "lamb", name: "CeeDee Lamb", pos: "WR", team: "DAL", age: 27, adpR: 6.4, adpD: 11.2, fpoe: -1.8, risk: "INSULATED", rawS: { re: 106, rcy: 1360, rct: 9.5 } },
+        { id: "jeanty", name: "Ashton Jeanty", pos: "RB", team: "LV", age: 23, adpR: 7.4, adpD: 6.1, fpoe: -0.9, risk: "INSULATED", rawS: { ra: 285, ry: 1320, rtd: 10.5, re: 44, rcy: 340, rct: 2 } },
+        { id: "nabers", name: "Malik Nabers", pos: "WR", team: "NYG", age: 23, adpR: 8.2, adpD: 4.9, fpoe: -2.4, risk: "INSULATED", rawS: { re: 108, rcy: 1340, rct: 9 } },
+        { id: "bowers", name: "Brock Bowers", pos: "TE", team: "LV", age: 24, adpR: 10.4, adpD: 5.8, fpoe: 0.4, risk: "INSULATED", rawS: { re: 104, rcy: 1160, rct: 8.5 } },
+        { id: "mcbride", name: "Trey McBride", pos: "TE", team: "ARI", age: 27, adpR: 12.1, adpD: 8.8, fpoe: -1.8, risk: "INSULATED", rawS: { re: 102, rcy: 1110, rct: 7.5 } },
+        { id: "allen", name: "Josh Allen", pos: "QB", team: "BUF", age: 30, adpR: 14.8, adpD: 1.2, fpoe: 1.4, risk: "INSULATED", rawS: { py: 4250, ptd: 32, pi: 10, ry: 560, rtd: 9 } },
+        { id: "daniels", name: "Jayden Daniels", pos: "QB", team: "WAS", age: 26, adpR: 18.4, adpD: 1.6, fpoe: 0.9, risk: "INSULATED", rawS: { py: 3900, ptd: 27, pi: 9, ry: 740, rtd: 6 } },
+        { id: "hampton", name: "Omarion Hampton", pos: "RB", team: "LAC", age: 23, adpR: 18.1, adpD: 13.2, fpoe: -2.0, risk: "INSULATED", rawS: { ra: 250, ry: 1140, rtd: 9.5, re: 38, rcy: 290, rct: 1.5 } },
+        { id: "henry", name: "Derrick Henry", pos: "RB", team: "BAL", age: 32, adpR: 19.2, adpD: 40.5, fpoe: 2.2, risk: "CUT_RISK", rawS: { ra: 285, ry: 1320, rtd: 13, re: 18, rcy: 130, rct: 0.5 } },
+        { id: "burrow", name: "Joe Burrow", pos: "QB", team: "CIN", age: 30, adpR: 21.5, adpD: 8.2, fpoe: 0.6, risk: "INSULATED", rawS: { py: 4650, ptd: 36, pi: 10, ry: 160, rtd: 1.5 } },
+        { id: "pickens", name: "George Pickens", pos: "WR", team: "DAL", age: 25, adpR: 24.2, adpD: 20.4, fpoe: -2.2, risk: "SAFE", rawS: { re: 84, rcy: 1220, rct: 8.5 } },
+        { id: "laporta", name: "Sam LaPorta", pos: "TE", team: "DET", age: 25, adpR: 26.4, adpD: 17.8, fpoe: -1.6, risk: "INSULATED", rawS: { re: 78, rcy: 880, rct: 7.5 } },
+        { id: "kittle", name: "George Kittle", pos: "TE", team: "SF", age: 33, adpR: 23.9, adpD: 39.2, fpoe: 2.4, risk: "CUT_RISK", rawS: { re: 74, rcy: 960, rct: 7 } }
       ].map(function (p) {
         p.bye = NFL_BYE_WEEKS[p.team] || 11;
         return p;
@@ -803,7 +805,7 @@
       function freshDraft() {
         return {
           redraft: { strategy: "balanced", byeMode: "spread", pick: 1, slot: 1, drafted: {} },
-          dynasty: { strategy: "win_now", pick: 1, slot: 1, drafted: {} }
+          dynasty: { strategy: "win_now", kind: "startup", pick: 1, slot: 1, drafted: {} }
         };
       }
 
@@ -973,13 +975,13 @@
         saveLS(KEY_DRAFTS, all);
         if (state.draftOwner === owner) state.draftOwner = null;
       }
-      // Snake order: which draft slot owns overall pick n
-      function snakeSlot(n, teams) {
+      // Which draft slot owns overall pick n. Snake order, except rookie drafts, which use the same order every round.
+      function snakeSlot(n, teams, straight) {
         var idx = (n - 1) % teams;
-        return Math.ceil(n / teams) % 2 === 1 ? idx + 1 : teams - idx;
+        return straight || Math.ceil(n / teams) % 2 === 1 ? idx + 1 : teams - idx;
       }
-      function nextPickFor(slot, from, teams) {
-        for (var n = from; n < from + teams * 2; n++) if (snakeSlot(n, teams) === slot) return n;
+      function nextPickFor(slot, from, teams, straight) {
+        for (var n = from; n < from + teams * 2; n++) if (snakeSlot(n, teams, straight) === slot) return n;
         return from;
       }
 
@@ -994,7 +996,6 @@
         else key = isSuperflex(f) ? "d2qb" : rec >= 0.75 ? "dppr" : rec >= 0.25 ? "dhalf" : "dstd";
         return p.adp[key] || 999;
       }
-      function dynastyValue(adp) { return 9950 * Math.exp(-0.0155 * adp); }
       function buildDraftPool(rows, ages) {
         var builtIn = {};
         BASE_DRAFT_POOL.forEach(function (p) { builtIn[normName(p.name)] = p; });
@@ -1029,7 +1030,8 @@
         return out.sort(function (x, y) { return x.best - y.best; }).slice(0, 400);
       }
       function draftPlayer(id) {
-        return DRAFT_POOL.find(function (x) { return x.id === id; }) || null;
+        function same(x) { return x.id === id; }
+        return DRAFT_POOL.find(same) || (freeCache && freeCache.all.find(same)) || null;
       }
       async function loadDraftPool() {
         var cached = loadLS(KEY_POOL, null);
@@ -1928,39 +1930,75 @@
       /* =======================================================================
          10. TABS 3 & 4 — REDRAFT & DYNASTY DRAFT ROOMS (ISOLATED ENGINES)
          ======================================================================= */
+      // Redraft only. The Dynasty room uses the shared grades (dynastyBoard below).
       function scoreDraftAsset(p, mode, strat) {
         var sc = state.scoring;
-        var r = p.rawS;
-        var pts = draftPoints(r, p.pos, sc);
-        var fmt = getDraftFormat(mode);
-        var base = draftBaseline(p.pos, sc, fmt);
-        var vorp = Number((pts - base).toFixed(1));
+        var pts = draftPoints(p.rawS, p.pos, sc);
+        var vorp = Number((pts - draftBaseline(p.pos, sc, getDraftFormat(mode))).toFixed(1));
+        if (strat === "hero_rb" && p.pos === "RB" && vorp >= 90) vorp += 15;
+        if (strat === "zero_rb" && p.pos === "WR") vorp += 14;
+        if (strat === "zero_rb" && p.pos === "RB" && adpOf(p, mode) <= 16) vorp -= 22;
+        return { val: Number(vorp.toFixed(1)), pts: Math.round(pts) };
+      }
 
-        if (mode === "redraft") {
-          if (strat === "hero_rb" && p.pos === "RB" && vorp >= 90) vorp += 15;
-          if (strat === "zero_rb" && p.pos === "WR") vorp += 14;
-          if (strat === "zero_rb" && p.pos === "RB" && adpOf(p, mode) <= 16) vorp -= 22;
-          return { val: Number(vorp.toFixed(1)), pts: Math.round(pts) };
-        }
-        var isSflex = isSuperflex(fmt);
-        var tepVal = p.pos === "TE" ? Math.round((Number(sc.te_rec_bonus) || 0) * 800) : 0;
-        var dVal;
-        if (p.adp) {
-          // Live players: value comes from the dynasty ADP that matches this league (1-QB or superflex)
-          var adpV = dynastyValue(adpOf(p, mode));
-          dVal = adpV + tepVal * Math.min(1, adpV / 5000);
-        } else {
-          // Built-in players: dynVal is a superflex market value, so discount QBs in 1-QB leagues
-          dVal = (p.pos === "QB" ? (isSflex ? p.dynVal + 350 : p.dynVal * 0.65) : p.dynVal) + tepVal;
-        }
-        if (strat === "win_now") dVal += Math.round((p.adp ? Math.max(-20, vorp) : vorp) * 14);
-        if (strat === "productive_struggle" && p.age && p.age <= 24) dVal += 650;
-        if (strat === "rebuild") {
-          if (p.age && p.age <= 24) dVal += 1100;
-          else if (p.age >= 28) dVal -= 1600;
-          if (p.risk === "CUT_RISK") dVal -= 1200;
-        }
-        return { val: Math.max(p.adp ? 50 : 1000, Math.round(dVal)), pts: Math.round(pts) };
+      /* ---- Dynasty room: same grades and 3-Year VORP as League Data, Team Diagnosis and the trade checker ---- */
+      var draftIndex = null, draftLoading = false, freeCache = null;
+      function rookieDraft(mode) { return mode === "dynasty" && state.draft.dynasty.kind === "rookie"; }
+      // League size comes from the league itself, so an imported 10-team file is not treated as 12 teams
+      function roomFormat(mode) {
+        var f = getDraftFormat(mode), lg = mode === "dynasty" && state.dynasty && state.dynasty.uid === state.activeLeagueUid && state.dynasty.league;
+        return lg && lg.teams.length > 1 ? Object.assign({}, f, { teams: lg.teams.length }) : f;
+      }
+      function wantDraftData() {
+        if (draftLoading || (draftIndex && (valueEngine || valueFailed))) return;
+        draftLoading = true;
+        Promise.all([valueEngine || valueFailed ? null : loadValues(), playerIndex()]).then(function (got) {
+          draftIndex = got[1] || { missing: true };
+          draftLoading = false;
+          if (state.activeTab === "dynasty") renderDraftTab("dynasty");
+        });
+      }
+      function draftKey(p) {
+        if (p.key) return p.key;
+        var hit = draftIndex && !draftIndex.missing && DYN ? DYN.findPlayer(draftIndex, { sleeper: p.sleeper_id, name: p.name, pos: p.pos, nfl: p.team }).player : null;
+        return hit ? hit.key : null;
+      }
+      // Everyone on a roster in the connected league (starters, bench, IR and taxi). Null when no rosters are loaded.
+      function rosteredPlayers() {
+        var lg = state.dynasty && state.dynasty.uid === state.activeLeagueUid && state.dynasty.league, out = { n: 0, at: lg ? lg.syncedAt : 0 };
+        function add(k) { if (k) out[k] = true; }
+        if (lg && lg.players.length) lg.players.forEach(function (p) { out.n++; add(p.key); add(p.sleeper && "sleeper:" + p.sleeper); add(normName(p.name) + "|" + p.pos); });
+        else if (state.isLive) state.radar.players.forEach(function (p) { if (p.loc && p.loc !== "FA") { out.n++; add(p.sleeper_id && "sleeper:" + p.sleeper_id); add(normName(p.name) + "|" + p.pos); } });
+        return out.n ? out : null;
+      }
+      // Rookie and supplemental drafts reach deeper than ADP goes, so add every graded player the pool is missing
+      function freePool(V) {
+        if (!V || !draftIndex) return DRAFT_POOL;
+        if (freeCache && freeCache.V === V && freeCache.pool === DRAFT_POOL) return freeCache.all;
+        var have = {};
+        DRAFT_POOL.forEach(function (p) { var k = draftKey(p); if (k) have[k] = true; });
+        var all = DRAFT_POOL.concat(V.rows.filter(function (r) { return !have[r.key] && r.vorp3 >= 1; }).map(function (r) {
+          var x = (draftIndex.byKey || {})[r.key] || {};
+          return { id: "g" + r.key, key: r.key, sleeper_id: x.sleeper || null, name: r.name, pos: r.pos, team: x.nfl || "FA", bye: null, age: r.age, fpoe: null, risk: null, adp: {}, rawS: {} };
+        }));
+        freeCache = { V: V, pool: DRAFT_POOL, all: all };
+        return all;
+      }
+      /* The players this room can draft from, already filtered for the draft type */
+      function roomPool(mode) {
+        if (!rookieDraft(mode)) return DRAFT_POOL;
+        var owned = rosteredPlayers();
+        if (!owned) return [];
+        return freePool(draftValues()).filter(function (p) {
+          return !owned[draftKey(p)] && !(p.sleeper_id && owned["sleeper:" + p.sleeper_id]) && !owned[normName(p.name) + "|" + p.pos];
+        });
+      }
+      function dynastyBoard(pool, strat) {
+        var V = draftValues(), s = V && window.DynastyDraft ? DynastyDraft.score(V, pool.map(function (p) { return { id: p.id, key: draftKey(p), adp: adpOf(p, "dynasty") }; }), strat) : null;
+        return pool.map(function (p) {
+          var x = s ? s[p.id] : { val: Math.max(0, Math.round(400 - Math.min(400, adpOf(p, "dynasty")))), row: null, est: true };
+          return { p: p, val: x.val, row: x.row, est: x.est };
+        });
       }
 
       function draftOne(ws, p, by) {
@@ -1972,7 +2010,7 @@
       function draftRosters(ws, teams) {
         var out = {};
         Object.keys(ws.drafted).forEach(function (pid) {
-          var d = ws.drafted[pid], slot = d.by === "ME" ? "ME" : snakeSlot(d.pick || 1, teams);
+          var d = ws.drafted[pid], slot = d.by === "ME" ? "ME" : snakeSlot(d.pick || 1, teams, ws.kind === "rookie");
           var pl = draftPlayer(pid), pos = d.pos || (pl && pl.pos);
           if (pos) (out[slot] = out[slot] || []).push(pos);
         });
@@ -1980,12 +2018,12 @@
       }
       // Simulated teams pick on ADP (70%), what their roster needs (20%) and luck (10%), in snake order, until your slot is up
       function simToMyPick(mode) {
-        var ws = state.draft[mode], fmt = getDraftFormat(mode), teams = Math.max(2, fmt.teams), byId = {};
-        var pool = DRAFT_POOL.filter(function (p) { return !ws.drafted[p.id]; }).map(function (p) { byId[p.id] = p; return { id: p.id, pos: p.pos, adp: adpOf(p, mode) }; });
+        var ws = state.draft[mode], fmt = roomFormat(mode), teams = Math.max(2, fmt.teams), byId = {}, straight = rookieDraft(mode);
+        var pool = roomPool(mode).filter(function (p) { return !ws.drafted[p.id]; }).map(function (p) { byId[p.id] = p; return { id: p.id, pos: p.pos, adp: adpOf(p, mode) }; });
         var rosters = draftRosters(ws, teams), made = 0;
-        while (snakeSlot(ws.pick, teams) !== ws.slot && pool.length) {
-          var slot = snakeSlot(ws.pick, teams), mine = rosters[slot] = rosters[slot] || [];
-          var x = window.DraftCoach ? DraftCoach.opponentPick(pool, mine, fmt, mode, ws.pick) : null;
+        while (snakeSlot(ws.pick, teams, straight) !== ws.slot && pool.length) {
+          var slot = snakeSlot(ws.pick, teams, straight), mine = rosters[slot] = rosters[slot] || [];
+          var x = window.DraftCoach ? DraftCoach.opponentPick(pool, straight ? [] : mine, fmt, mode, ws.pick) : null;
           if (!x) x = pool.reduce(function (a, b) { return b.adp < a.adp ? b : a; });
           mine.push(x.pos);
           pool.splice(pool.indexOf(x), 1);
@@ -1999,8 +2037,9 @@
         ensureDraftLoaded();
         saveDraft();
         var ws = state.draft[mode];
-        var isR = mode === "redraft";
-        var fmt = getDraftFormat(mode);
+        var isR = mode === "redraft", rookie = rookieDraft(mode);
+        if (!isR) wantDraftData();
+        var fmt = roomFormat(mode);
         var teams = Math.max(2, fmt.teams);
         if (ws.slot > teams) ws.slot = teams;
         var view = state.draftView;
@@ -2020,10 +2059,11 @@
           }
         });
 
-        var avail = DRAFT_POOL.filter(function (p) { return !ws.drafted[p.id]; }).map(function (p) {
+        var open = roomPool(mode).filter(function (p) { return !ws.drafted[p.id]; });
+        var avail = (isR ? open.map(function (p) {
           var s = scoreDraftAsset(p, mode, ws.strategy);
           return { p: p, val: s.val, pts: s.pts };
-        }).sort(function (a, b) { return b.val - a.val || adpOf(a.p, mode) - adpOf(b.p, mode); });
+        }) : dynastyBoard(open, ws.strategy)).sort(function (a, b) { return b.val - a.val || adpOf(a.p, mode) - adpOf(b.p, mode); });
 
         // Tiers cover the best 60 available; everyone after that is depth
         var TIERED = 60;
@@ -2062,11 +2102,11 @@
           var rows = t.items.map(function (it) {
             var p = it.p;
             var byeWarn = isR && ws.byeMode === "spread" && p.bye && myByes[p.bye] ? '<span class="badge badge-amber">BYE CLASH W' + p.bye + "</span>" : "";
-            var cutWarn = !isR && p.risk === "CUT_RISK" ? '<span class="badge badge-rose">⚠ CUT RISK</span>' : "";
-            var buyLow = p.fpoe !== null && p.fpoe <= -1.5 ? '<span class="badge badge-emerald">BUY LOW (' + p.fpoe + ")</span>" : "";
+            var noGrade = !isR && it.est ? '<span class="badge badge-slate">NO GRADE, ADP ONLY</span>' : "";
+            var buyLow = isR && p.fpoe !== null && p.fpoe <= -1.5 ? '<span class="badge badge-emerald">BUY LOW (' + p.fpoe + ")</span>" : "";
             return "<tr>"
-              + '<td><div class="row" style="gap:8px;"><span class="pos-pill pos-' + p.pos + '">' + p.pos + '</span><div><strong style="color:#fff;">' + esc(p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + (p.age ? " • Age " + p.age : "") + (p.bye ? " • W" + p.bye : "") + "</span><div class='row' style='margin-top:3px;gap:4px;'>" + byeWarn + cutWarn + buyLow + "</div></div></div></td>"
-              + '<td class="text-right mono"><div style="font-weight:800;color:' + (isR ? "#34d399" : "#a78bfa") + ';">' + (isR ? it.val + " VORP" : it.val.toLocaleString() + " VAL") + '</div><div style="font-size:10px;color:#94a3b8;">' + it.pts + " Pts • ADP " + adpText(p) + "</div></td>"
+              + '<td><div class="row" style="gap:8px;"><span class="pos-pill pos-' + p.pos + '">' + p.pos + '</span><div><strong style="color:#fff;">' + esc(p.name) + '</strong> <span class="mono" style="font-size:11px;color:#94a3b8;">' + p.team + (p.age || it.row ? " • Age " + Math.floor(it.row ? it.row.age : p.age) : "") + (p.bye ? " • W" + p.bye : "") + "</span><div class='row' style='margin-top:3px;gap:4px;'>" + byeWarn + noGrade + buyLow + "</div></div></div></td>"
+              + '<td class="text-right mono"><div style="font-weight:800;color:' + (isR ? "#34d399" : it.row ? gradeColor(it.row.grade) : "#94a3b8") + ';">' + (isR ? it.val + " VORP" : it.row ? Math.floor(it.row.grade) + ' <span style="color:#e2e8f0;">+' + Math.round(it.row.vorp3) + "</span>" : "—") + '</div><div style="font-size:10px;color:#94a3b8;">' + (isR ? it.pts + " Pts" : "Score " + it.val) + " • ADP " + adpText(p) + "</div></td>"
               + '<td class="text-right"><div class="row" style="justify-content:flex-end;gap:5px;">'
               + '<button type="button" class="btn btn-xs btn-emerald-solid" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + p.id + '">Draft Player</button>'
               + '<button type="button" class="btn btn-xs" data-action="draft-player" data-mode="' + mode + '" data-by="OPP" data-id="' + p.id + '">Taken</button>'
@@ -2079,15 +2119,34 @@
 
         // The board is raw value. The coach also weighs my open starting spots and how deep I already am.
         var myPos = draftRosters(ws, teams).ME || [], coach = [], needText = "";
-        if (window.DraftCoach) {
+        if (rookie) {
+          // Your synced team is already full, so go by value and lean toward the spots where Team Diagnosis says you are weak
+          var lgNow = state.dynasty && state.dynasty.league, X = lgNow && draftValues() ? teamDiagnosis(draftValues(), lgNow) : null;
+          var mineNow = X && X.D.teams.find(function (t) { return t.mine; }), weak = mineNow && mineNow.roster.length ? mineNow.weak : [];
+          coach = avail.map(function (it) {
+            var w = weak.indexOf(it.p.pos) !== -1;
+            return { x: { p: it.p }, score: it.val * (w ? 1.15 : 1), why: w ? it.p.pos + " is a weak spot on your team." : "Best value left." };
+          }).sort(function (a, b) { return b.score - a.score; });
+          needText = weak.length ? "Weak spots on your synced team: " + weak.join(", ") + "." : mineNow && mineNow.roster.length ? "No weak spots on your synced team, so take the best value." : "";
+        } else if (window.DraftCoach) {
           coach = DraftCoach.rank(avail.map(function (it) { return { pos: it.p.pos, val: it.val, adp: adpOf(it.p, mode), p: it.p }; }), myPos, fmt, mode, ws.pick);
           var look = DraftCoach.outlook(myPos, fmt, mode), need = ["QB", "RB", "WR", "TE"].filter(function (x) { return look.by[x].fills === x; });
           needText = look.open ? look.open + " starting spot" + (look.open === 1 ? "" : "s") + " open" + (need.length ? ". Still need: " + need.join(", ") : "") + "." : "Your starting lineup is full.";
         } else coach = avail.map(function (it) { return { x: { p: it.p }, why: "Best value left." }; });
         var topRec = coach[0] ? coach[0].x : null;
         var second = coach.find(function (c) { return topRec && c.x.p.pos !== topRec.p.pos; }) || coach[1] || null;
-        var onClock = snakeSlot(ws.pick, teams);
-        var myNext = nextPickFor(ws.slot, ws.pick, teams);
+        // What a pick is worth here, for trading back
+        var pickText = "", Vd = isR || ws.strategy === "win_now" ? null : draftValues();
+        if (Vd) {
+          var yr = valueEngine.season + 1, near = function (v) {
+            var best = null;
+            Vd.rows.forEach(function (x) { if (!best || Math.abs(x.vorp3 - v) < Math.abs(best.vorp3 - v)) best = x; });
+            return "+" + Math.round(v) + " (like " + esc(best.name) + ")";
+          };
+          pickText = "Trading back? An average " + yr + " 1st is worth " + near(valueEngine.pickValue(Vd, yr, 1)) + ", a 2nd " + near(valueEngine.pickValue(Vd, yr, 2)) + ".";
+        }
+        var onClock = snakeSlot(ws.pick, teams, rookie);
+        var myNext = nextPickFor(ws.slot, ws.pick, teams, rookie);
 
         var rosterHtml = myRoster.length
           ? myRoster.map(function (p) {
@@ -2095,11 +2154,23 @@
             }).join("")
           : '<div style="font-size:12px;color:#64748b;padding:8px 0;">No players drafted yet. Click Draft Player on the board.</div>';
 
+        var kindHtml = "", owned = rookie ? rosteredPlayers() : null;
+        if (!isR) {
+          var why = rookie ? (owned ? owned.n + " rostered players hidden" + (owned.at ? ", as of " + new Date(owned.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "") + ". Same pick order every round."
+            : "Connect or sync your Sleeper or ESPN league first. This list needs its rosters.") : "Every player, including ones already on teams. Snake order.";
+          kindHtml = '<div class="card card-pad stack" id="draft-kind" style="gap:6px;"><div class="row">'
+            + [["startup", "Startup Draft (All Players)"], ["rookie", "Rookie / Supplemental (Unrostered Only)"]].map(function (k) {
+              var on = (rookie ? "rookie" : "startup") === k[0];
+              return '<button type="button" class="btn btn-sm' + (on ? " btn-violet" : "") + '" aria-pressed="' + on + '" data-action="draft-kind" data-id="' + k[0] + '">' + k[1] + "</button>";
+            }).join("") + '</div><div class="kpi-sub">' + why + "</div>"
+            + (valueFailed ? '<div class="kpi-sub" style="color:#fcd34d;">Player grades did not load, so this list is in ADP order.</div>' : !valueEngine || !draftIndex ? '<div class="kpi-sub">Loading player grades...</div>' : "") + "</div>";
+        }
         var html = '<div class="two-col">'
           + '<div class="stack">'
+          + kindHtml
           + (!isR && DYN ? '<div class="card card-pad stack"><div style="font-weight:800;color:#a78bfa;font-size:13px;">League Data</div><div class="stack" id="dynasty-data" style="gap:10px;">' + dynastyCard() + "</div></div>" : "")
           + '<div class="card card-pad row-between">'
-          + '<div class="row"><span class="kpi-label">' + esc(draftFormatLabel(getDraftFormat(mode)) + " Strategy:") + "</span>" + stratBtns
+          + '<div class="row"><span class="kpi-label">' + esc(draftFormatLabel(fmt) + " Strategy:") + "</span>" + stratBtns
           + (isR ? '<button type="button" class="btn btn-sm btn-amber" data-action="toggle-bye-mode">Bye: ' + (ws.byeMode === "spread" ? "Spread" : "Punt-a-Week") + "</button>" : "")
           + "</div>"
           + '<div class="row">'
@@ -2119,11 +2190,12 @@
           + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">AI Draft Coach (Pick #' + ws.pick + ")</div>"
           + '<div style="font-size:12px;color:' + (onClock === ws.slot ? "#34d399" : "#94a3b8") + ';">' + (onClock === ws.slot ? "You are on the clock." : "Slot " + onClock + " is on the clock. Your next pick is #" + myNext + ".") + "</div>"
           + (needText ? '<div class="kpi-sub" id="draft-need">' + needText + "</div>" : "")
+          + (pickText ? '<div class="kpi-sub" id="draft-picks">' + pickText + "</div>" : "")
           + [[topRec && coach[0], "1. Recommended Pick", "#34d399"], [second, "2. Best at Another Position", "#38bdf8"]].filter(function (c) { return c[0]; }).map(function (c, i) {
               var pl = c[0].x.p;
               return '<div class="kpi-box coach-pick"' + (i ? "" : ' style="border-color:rgba(52,211,153,0.45);"') + '><div class="kpi-label" style="color:' + c[2] + ';">' + c[1] + '</div><div class="row-between" style="margin-top:6px;"><strong>' + esc(pl.name) + " (" + pl.pos + ')</strong><button type="button" class="btn btn-xs' + (i ? "" : " btn-emerald-solid") + '" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + pl.id + '">Draft</button></div><div style="font-size:11px;color:#94a3b8;margin-top:4px;">' + esc(c[0].why) + " ADP " + adpText(pl) + ".</div></div>";
             }).join("")
-          + '<div class="kpi-sub">The coach weighs your roster and open spots. The board is value only.</div>'
+          + '<div class="kpi-sub">' + (isR ? "The coach weighs your roster and open spots. The board is value only." : "Grade and + are the same numbers as League Data and the trade checker. Score is those numbers after your strategy, and it sets the order.") + '</div>'
           + "</div>"
           + '<div class="card card-pad"><div style="font-weight:800;font-size:13px;margin-bottom:6px;">Your Roster (' + myRoster.length + ")</div>" + rosterHtml + "</div>"
           + "</div></div>";
@@ -3194,8 +3266,8 @@
         var lg = uid ? await window.DynastyStore.get(uid).catch(function () { return null; }) : null;
         if (uid !== state.activeLeagueUid) return;
         state.dynasty = { uid: uid, league: lg, note: note || "", fresh: !!fresh };
-        var el = document.getElementById("dynasty-data");
-        if (el) el.innerHTML = dynastyCard();
+        // The draft board uses these rosters and this league size too
+        if (state.activeTab === "dynasty" && document.getElementById("dynasty-data")) renderDraftTab("dynasty");
       }
 
       /* ---- Dynasty Grade and 3-Year VORP ---- */
@@ -3207,8 +3279,7 @@
         valueLoading = true;
         loadValues().then(function () {
           valueLoading = false;
-          var box = document.getElementById("dynasty-data");
-          if (box) box.innerHTML = dynastyCard();
+          if (state.activeTab === "dynasty" && document.getElementById("dynasty-data")) renderDraftTab("dynasty");
         });
       }
       function loadValues() {
@@ -3223,6 +3294,8 @@
           var x = ((f.flexPos || [])[i] || []).join();
           s[x === "RB,WR" ? "WRRB" : x === "WR,TE" ? "REC" : "FLEX"]++;
         }
+        // No synced rosters yet: go by the league's own settings, or the standard dynasty lineup
+        if (!lg) return { teams: Math.max(4, f.teams), starters: s, bench: f.bench >= 3 ? Math.min(30, f.bench) : 14, scoring: state.scoring };
         var starts = Object.keys(s).reduce(function (n, k) { return n + s[k]; }, 0);
         // A file or a half-loaded league can hold a few players only, so never go below a normal bench
         var bench = Math.round(lg.players.length / lg.teams.length) - starts;
@@ -3234,6 +3307,15 @@
         var set = valueSettings(lg), key = lg.uid + JSON.stringify(set);
         if (!valueCache || valueCache.key !== key) valueCache = { key: key, V: valueEngine.valueLeague(set) };
         return valueCache.V;
+      }
+      // Dynasty Draft room: the very same result as above, or one built from the league settings when no rosters are synced
+      var plainCache = null;
+      function draftValues() {
+        if (!valueEngine) return null;
+        if (state.dynasty && state.dynasty.uid === state.activeLeagueUid && state.dynasty.league) return leagueValues();
+        var set = valueSettings(null), key = JSON.stringify(set);
+        if (!plainCache || plainCache.key !== key) plainCache = { key: key, V: valueEngine.valueLeague(set) };
+        return plainCache.V;
       }
       function gradeColor(g) { return g >= 95 ? "#34d399" : g >= 85 ? "#22d3ee" : g >= 75 ? "#a78bfa" : g >= 65 ? "#fbbf24" : "#94a3b8"; }
       function pickId(k) { return k.season + "|" + k.round + "|" + k.from; }
@@ -4037,6 +4119,16 @@
         else if (action === "apply-lineup-fix") { state.lineup.fixed = true; renderLineupTab(); showToast("Swapped Isaiah Likely into WRT2!", "success"); }
         else if (action === "reset-lineup-fix") { state.lineup.fixed = false; renderLineupTab(); }
         else if (action === "set-draft-strat") { state.draft[mode].strategy = id; renderDraftTab(mode); }
+        else if (action === "draft-kind") {
+          // Each draft type keeps its own picks
+          var dw = state.draft.dynasty, from = dw.kind || "startup";
+          if (from !== id) {
+            dw.boards = dw.boards || {};
+            dw.boards[from] = { pick: dw.pick, slot: dw.slot, drafted: dw.drafted };
+            Object.assign(dw, dw.boards[id] || { pick: 1, slot: dw.slot, drafted: {} }, { kind: id });
+          }
+          renderDraftTab("dynasty");
+        }
         else if (action === "toggle-bye-mode") { state.draft.redraft.byeMode = state.draft.redraft.byeMode === "spread" ? "punt" : "spread"; renderDraftTab("redraft"); }
         else if (action === "draft-player") {
           var ws = state.draft[mode];

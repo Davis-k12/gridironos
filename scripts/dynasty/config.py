@@ -32,6 +32,9 @@ EARNED = 0.8             # rookie deals: how much a proven role stands in for a 
 SUPERFLEX_QB_HELD = 0.9
 FLEX_MIX = {"FLEX": {"RB": .42, "WR": .48, "TE": .10}, "WRRB": {"RB": .5, "WR": .5},
             "REC": {"WR": .75, "TE": .25}, "SUPER_FLEX": {"QB": .85, "RB": .05, "WR": .08, "TE": .02}}
+# TE premium: how much of a flex spot tight ends fill, by extra points per TE catch (straight line in between).
+# A bonus per TE first down counts as half a catch bonus, since about half of catches move the chains.
+FLEX_TE_PREMIUM = [(0, .10), (.5, .20), (1.0, .25)]
 
 # Trades
 PICK_DISCOUNT = 0.88      # per year you have to wait
@@ -66,6 +69,6 @@ ROOKIE_SPREAD = 1.9       # rookies are less certain than veterans, which gives 
 def export():
     """The same settings, handed to the app so both sides always agree."""
     names = ["WEIGHTS", "SEASON_WEIGHTS", "PRIOR_GAMES", "DURABILITY", "EARNED", "OPP_WEIGHTS", "DRAFT_FADE", "CONTRACT_BASE",
-             "CONTRACT_SECURITY", "AGE", "AGE_FLOOR", "BENCH_HELD", "SUPERFLEX_QB_HELD", "YOUNG_QB", "FLEX_MIX", "PICK_DISCOUNT", "TRADE_MIX", "FAIR_GAP", "BANDS", "ROOKIE_SPREAD",
+             "CONTRACT_SECURITY", "AGE", "AGE_FLOOR", "BENCH_HELD", "SUPERFLEX_QB_HELD", "YOUNG_QB", "FLEX_MIX", "FLEX_TE_PREMIUM", "PICK_DISCOUNT", "TRADE_MIX", "FAIR_GAP", "BANDS", "ROOKIE_SPREAD",
              "NOW", "CLASSES", "TIMELINE_GAP", "NEED_GAP", "DEPTH_GAP", "LINEUP_FLOOR", "VALUE_GAP", "CENTERPIECE", "MIN_VORP", "MIN_GRADE", "STAR_TAX"]
     return {n: globals()[n] for n in names}
