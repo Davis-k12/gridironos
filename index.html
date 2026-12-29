@@ -622,6 +622,7 @@
   <script src="./js/dynasty-sync.js"></script>
   <script src="./js/dynasty-import.js"></script>
   <script src="./js/dynasty-value.js"></script>
+  <script src="./js/draft-coach.js"></script>
   <script>
     (function () {
       "use strict";
@@ -891,7 +892,7 @@
           else if (s === "QB" || s === "RB" || s === "WR" || s === "TE") slots[s]++;
         });
         var types = { 0: "redraft", 1: "keeper", 2: "dynasty", 3: "chop" };
-        return { type: types[(lg.settings || {}).type] || "redraft", teams: Number(lg.total_rosters) || 12, slots: slots, flexPos: flexPos };
+        return { type: types[(lg.settings || {}).type] || "redraft", teams: Number(lg.total_rosters) || 12, slots: slots, flexPos: flexPos, bench: (lg.roster_positions || []).filter(function (s) { return s === "BN"; }).length };
       }
       function espnFormat(st) {
         if (!st) return null;
@@ -905,7 +906,7 @@
         return {
           type: keepers > 0 ? "keeper" : "redraft", teams: Number(st.size) || 10,
           slots: { QB: n(0) + n(1), RB: n(2), WR: n(4), TE: n(6), FLEX: n(23) + n(3) + n(5), SFLEX: n(7) },
-          flexPos: flexPos
+          flexPos: flexPos, bench: n(20)
         };
       }
       function draftFormatLabel(f) {
@@ -1967,14 +1968,28 @@
         ws.drafted[p.id] = { by: by, pick: ws.pick, name: p.name, pos: p.pos, team: p.team, bye: p.bye || null };
         ws.pick++;
       }
-      // Opponents take the best ADP left, in snake order, until your slot is up
+      // Everyone's picks so far, by draft slot. Mine are the ones marked as mine.
+      function draftRosters(ws, teams) {
+        var out = {};
+        Object.keys(ws.drafted).forEach(function (pid) {
+          var d = ws.drafted[pid], slot = d.by === "ME" ? "ME" : snakeSlot(d.pick || 1, teams);
+          var pl = draftPlayer(pid), pos = d.pos || (pl && pl.pos);
+          if (pos) (out[slot] = out[slot] || []).push(pos);
+        });
+        return out;
+      }
+      // Simulated teams pick on ADP (70%), what their roster needs (20%) and luck (10%), in snake order, until your slot is up
       function simToMyPick(mode) {
-        var ws = state.draft[mode];
-        var teams = Math.max(2, getDraftFormat(mode).teams);
-        var pool = DRAFT_POOL.filter(function (p) { return !ws.drafted[p.id]; }).sort(function (a, b) { return adpOf(a, mode) - adpOf(b, mode); });
-        var made = 0;
-        while (snakeSlot(ws.pick, teams) !== ws.slot && made < pool.length) {
-          draftOne(ws, pool[made], "OPP");
+        var ws = state.draft[mode], fmt = getDraftFormat(mode), teams = Math.max(2, fmt.teams), byId = {};
+        var pool = DRAFT_POOL.filter(function (p) { return !ws.drafted[p.id]; }).map(function (p) { byId[p.id] = p; return { id: p.id, pos: p.pos, adp: adpOf(p, mode) }; });
+        var rosters = draftRosters(ws, teams), made = 0;
+        while (snakeSlot(ws.pick, teams) !== ws.slot && pool.length) {
+          var slot = snakeSlot(ws.pick, teams), mine = rosters[slot] = rosters[slot] || [];
+          var x = window.DraftCoach ? DraftCoach.opponentPick(pool, mine, fmt, mode, ws.pick) : null;
+          if (!x) x = pool.reduce(function (a, b) { return b.adp < a.adp ? b : a; });
+          mine.push(x.pos);
+          pool.splice(pool.indexOf(x), 1);
+          draftOne(ws, byId[x.id], "OPP");
           made++;
         }
         return made;
@@ -2062,9 +2077,15 @@
         if (!matched) tiersHtml += '<div class="card card-pad" style="font-size:12px;color:#94a3b8;">No available players match.</div>';
         if (matched > view.limit) tiersHtml += '<button type="button" class="btn btn-sm" data-action="draft-more" data-mode="' + mode + '">Show more (' + (matched - view.limit) + " left)</button>";
 
-        var topRec = avail[0] || null;
-        var pivot = avail.find(function (x) { return topRec && x.p.id !== topRec.p.id && x.p.fpoe !== null && x.p.fpoe <= -1.5; }) || avail[1] || null;
-        var pivotLow = !!pivot && pivot.p.fpoe !== null && pivot.p.fpoe <= -1.5;
+        // The board is raw value. The coach also weighs my open starting spots and how deep I already am.
+        var myPos = draftRosters(ws, teams).ME || [], coach = [], needText = "";
+        if (window.DraftCoach) {
+          coach = DraftCoach.rank(avail.map(function (it) { return { pos: it.p.pos, val: it.val, adp: adpOf(it.p, mode), p: it.p }; }), myPos, fmt, mode, ws.pick);
+          var look = DraftCoach.outlook(myPos, fmt, mode), need = ["QB", "RB", "WR", "TE"].filter(function (x) { return look.by[x].fills === x; });
+          needText = look.open ? look.open + " starting spot" + (look.open === 1 ? "" : "s") + " open" + (need.length ? ". Still need: " + need.join(", ") : "") + "." : "Your starting lineup is full.";
+        } else coach = avail.map(function (it) { return { x: { p: it.p }, why: "Best value left." }; });
+        var topRec = coach[0] ? coach[0].x : null;
+        var second = coach.find(function (c) { return topRec && c.x.p.pos !== topRec.p.pos; }) || coach[1] || null;
         var onClock = snakeSlot(ws.pick, teams);
         var myNext = nextPickFor(ws.slot, ws.pick, teams);
 
@@ -2097,8 +2118,12 @@
           + '<div class="card card-pad stack">'
           + '<div style="font-weight:800;color:#38bdf8;font-size:13px;">AI Draft Coach (Pick #' + ws.pick + ")</div>"
           + '<div style="font-size:12px;color:' + (onClock === ws.slot ? "#34d399" : "#94a3b8") + ';">' + (onClock === ws.slot ? "You are on the clock." : "Slot " + onClock + " is on the clock. Your next pick is #" + myNext + ".") + "</div>"
-          + (topRec ? '<div class="kpi-box" style="border-color:rgba(52,211,153,0.45);"><div class="kpi-label" style="color:#34d399;">1. Recommended Pick</div><div class="row-between" style="margin-top:6px;"><strong>' + esc(topRec.p.name) + " (" + topRec.p.pos + ')</strong><button type="button" class="btn btn-xs btn-emerald-solid" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + topRec.p.id + '">Draft</button></div><div style="font-size:11px;color:#94a3b8;margin-top:4px;">Optimal value under ' + esc(state.scoring.shortName) + " &amp; " + ws.strategy + " build.</div></div>" : "")
-          + (pivot ? '<div class="kpi-box"><div class="kpi-label" style="color:#38bdf8;">2. ' + (pivotLow ? "Contrarian Buy-Low Pivot" : "Next Best Option") + '</div><div class="row-between" style="margin-top:6px;"><strong>' + esc(pivot.p.name) + " (" + pivot.p.pos + ')</strong>' + (pivotLow ? '<span class="badge badge-emerald">FPOE ' + pivot.p.fpoe + "</span>" : "") + '</div><div style="font-size:11px;color:#94a3b8;margin-top:4px;">' + (pivotLow ? "Strong negative-FPOE regression upside at ADP " : "Second-highest value on the board, ADP ") + adpText(pivot.p) + ".</div></div>" : "")
+          + (needText ? '<div class="kpi-sub" id="draft-need">' + needText + "</div>" : "")
+          + [[topRec && coach[0], "1. Recommended Pick", "#34d399"], [second, "2. Best at Another Position", "#38bdf8"]].filter(function (c) { return c[0]; }).map(function (c, i) {
+              var pl = c[0].x.p;
+              return '<div class="kpi-box coach-pick"' + (i ? "" : ' style="border-color:rgba(52,211,153,0.45);"') + '><div class="kpi-label" style="color:' + c[2] + ';">' + c[1] + '</div><div class="row-between" style="margin-top:6px;"><strong>' + esc(pl.name) + " (" + pl.pos + ')</strong><button type="button" class="btn btn-xs' + (i ? "" : " btn-emerald-solid") + '" data-action="draft-player" data-mode="' + mode + '" data-by="ME" data-id="' + pl.id + '">Draft</button></div><div style="font-size:11px;color:#94a3b8;margin-top:4px;">' + esc(c[0].why) + " ADP " + adpText(pl) + ".</div></div>";
+            }).join("")
+          + '<div class="kpi-sub">The coach weighs your roster and open spots. The board is value only.</div>'
           + "</div>"
           + '<div class="card card-pad"><div style="font-weight:800;font-size:13px;margin-bottom:6px;">Your Roster (' + myRoster.length + ")</div>" + rosterHtml + "</div>"
           + "</div></div>";
