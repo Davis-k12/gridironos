@@ -53,7 +53,7 @@ export async function onRequestPost(context) {
 
     const season = clampNum(body.season ?? 2026, 2020, 2035);
     const week = clampNum(body.week ?? 16, 1, 22);
-    const engineVersion = cleanStr(body.engine_version || "V3.1", 16);
+    const engineVersion = cleanStr(body.engine_version || "breakout-2", 16);
     const scoringPreset = cleanStr(body.scoring_preset || "Custom", 32);
 
     // STRICT ALLOWLIST: Only NFL player stats survive this loop. Zero user/league fields!
@@ -72,7 +72,7 @@ export async function onRequestPost(context) {
         pos,
         team: cleanStr(item.team, 4).toUpperCase(),
         opp: cleanStr(item.opp, 4).toUpperCase(),
-        v31_score: clampNum(item.v31_score ?? item.v31Score, 0, 99.9),
+        v31_score: clampNum(item.breakout_odds, 0, 99.9),   // the database column keeps its first name; it holds the breakout odds
         proj_floor: clampNum(item.proj_floor ?? item.floor, 0, 100),
         proj_mean: clampNum(item.proj_mean ?? item.mean, 0, 120),
         proj_ceil: clampNum(item.proj_ceil ?? item.ceil, 0, 150),
