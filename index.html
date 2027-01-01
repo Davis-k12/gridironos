@@ -1421,6 +1421,8 @@
           return { p: p, v: v, tier: v.tier, mc: mc, fpoe: fpoe, act: act, light: v.light };
         });
 
+        // A search looks through every game, whichever day is picked. Dots, dashes and apostrophes do not matter.
+        var plainName = function (t) { return t.toLowerCase().replace(/[.'’-]/g, ""); }, find = plainName(r.search || "").trim();
         var filtered = enriched.filter(function (item) {
           var p = item.p;
           if (r.locFilter === "MINE" && p.loc !== "MINE") return false;
@@ -1428,8 +1430,8 @@
           if (r.locFilter === "MINE_FA" && p.loc === "OTHER") return false;
           if (r.locFilter === "OTHER" && p.loc !== "OTHER") return false;
           if (r.posFilter !== "ALL" && p.pos !== r.posFilter) return false;
-          if (r.slateFilter !== "ALL" && p.slate !== r.slateFilter) return false;
-          if (r.search && (p.name + " " + p.team).toLowerCase().indexOf(r.search.toLowerCase()) === -1) return false;
+          if (!find && r.slateFilter !== "ALL" && p.slate !== r.slateFilter) return false;
+          if (find && plainName(p.name + " " + p.team).indexOf(find) === -1) return false;
           return true;
         });
         // Weekly calls and the season-long badge are counted before the tier pill is applied, so every pill shows its number
@@ -1487,7 +1489,7 @@
           ["thufri", "Thu/Fri (" + thuCnt + ")"],
           ["ALL", "All Week " + wkNum + " (" + r.players.length + ")"]
         ].map(function (pair) {
-          var btnCls = r.slateFilter === pair[0] ? "btn btn-xs btn-emerald" : "btn btn-xs";
+          var btnCls = (find ? "ALL" : r.slateFilter) === pair[0] ? "btn btn-xs btn-emerald" : "btn btn-xs";
           return '<button type="button" class="' + btnCls + '" data-action="set-slate-filter" data-id="' + pair[0] + '">' + pair[1] + "</button>";
         }).join("");
 
@@ -1553,6 +1555,8 @@
             if (lf) lf.innerHTML = '<span class="kpi-label">Lights:</span>' + lightHtml;
             var tf = document.getElementById("tier-filters");
             if (tf) tf.innerHTML = tierHtml;
+            var sf = document.getElementById("slate-filters");
+            if (sf) sf.innerHTML = slateHtml;
             return;
           }
         }
@@ -1570,7 +1574,7 @@
           + '<div class="row" id="tier-filters" style="padding-top:10px;border-top:1px solid var(--border);">' + tierHtml + "</div>"
           + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">'
           + '<div class="row">' + locHtml + "</div>"
-          + '<div class="row">' + posHtml + '<span style="width:1px;height:18px;background:var(--border);"></span>' + slateHtml + "</div>"
+          + '<div class="row">' + posHtml + '<span style="width:1px;height:18px;background:var(--border);"></span><span id="slate-filters" style="display:contents;">' + slateHtml + "</span></div>"
           + "</div>"
           + '<div class="row-between" style="padding-top:10px;border-top:1px solid var(--border);">'
           + '<div class="row">'

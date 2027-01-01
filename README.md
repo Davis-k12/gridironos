@@ -24,7 +24,8 @@ gridironos/
 │   └── schema.sql                       <-- Paste into Supabase SQL Editor
 └── .github/
     └── workflows/
-        └── weekly_update.yml            <-- Automated cron jobs (Daily, Tuesday, Thu/Sat/Sun Pre-Kickoff)
+        ├── weekly_update.yml            <-- Daily refresh, and Tuesday grading and new week
+        └── game_day.yml                 <-- Updates 80 and 25 minutes before every kickoff (scripts/game_day.py)
 ```
 
 ## Quick 15-Minute Go-Live

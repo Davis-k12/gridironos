@@ -1,0 +1,44 @@
+name: GridironOS Game Day Updates
+
+# GitHub starts scheduled jobs hours late, so this one starts often and waits for the right moment itself.
+# See scripts/game_day.py. On days without a game it stops within a few seconds.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "7 1,4,7,10,13,16,19,22 * 1,2,9,10,11,12 *"
+
+permissions:
+  contents: write
+
+# One at a time. The next run waits its turn and takes over when this one's time is used up.
+concurrency:
+  group: game-day
+  cancel-in-progress: false
+
+jobs:
+  game-day:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Is there a game soon?
+        id: check
+        run: python3 scripts/game_day.py --check
+      - uses: actions/setup-python@v5
+        if: steps.check.outputs.go == 'true'
+        with:
+          python-version: "3.12"
+          cache: "pip"
+      - if: steps.check.outputs.go == 'true'
+        run: pip install -r requirements.txt
+      - name: Wait for each update, then refresh and lock
+        if: steps.check.outputs.go == 'true'
+        run: |
+          git config user.name "GridironOS Bot"
+          git config user.email "bot@gridironos.local"
+          python scripts/game_day.py
